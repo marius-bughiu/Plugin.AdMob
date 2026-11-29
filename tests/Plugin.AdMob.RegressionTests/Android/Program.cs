@@ -5,6 +5,7 @@ using Plugin.AdMob;
 using Plugin.AdMob.Platforms.Android;
 
 ConsentGateTests.Run();
+ConsentGateTests.RunServiceCancellation();
 
 bool missingId = args.Contains("--missing-id");
 var initial = MobileAdsInitialization.Completed;

@@ -17,17 +17,18 @@
   <ItemGroup>
     <Compile Include="$(PluginSource)/Services/Consent/*.cs;$(PluginSource)/Configuration/AdConfig.cs" />
     <Compile Include="$(PluginSource)/TagFor*.cs;$(PluginSource)/MaxAdContentRating.cs" />
+    <Compile Include="$(PluginSource)/AppOpenAd.cs;$(PluginSource)/InterstitialAd.cs;$(PluginSource)/RewardedAd.cs;$(PluginSource)/RewardedInterstitialAd.cs" />
+    <Compile Include="$(PluginSource)/Services/AppOpenAdService.cs;$(PluginSource)/Services/InterstitialAdService.cs;$(PluginSource)/Services/RewardedAdService.cs;$(PluginSource)/Services/RewardedInterstitialAdService.cs" />
+    <Compile Include="$(PluginSource)/AdError.cs;$(PluginSource)/*EventArgs.cs;$(PluginSource)/RewardItem.cs" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(RegressionPlatform)' == 'Android'">
     <Compile Remove="Desktop/**/*.cs" />
-    <Compile Include="$(PluginSource)/Platforms/Android/AdMobInitializer.cs;$(PluginSource)/MobileAdsInitialization.cs;$(PluginSource)/InitializationStatus.cs" />
+    <Compile Include="$(PluginSource)/Platforms/Android/AdMobInitializer.cs;$(PluginSource)/Platforms/Android/AdMobTestAdUnits.cs;$(PluginSource)/MobileAdsInitialization.cs;$(PluginSource)/InitializationStatus.cs" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(RegressionPlatform)' == 'Desktop'">
     <Compile Remove="Android/**/*.cs" />
-    <Compile Include="$(PluginSource)/*Ad.cs" Exclude="$(PluginSource)/BannerAd.cs" />
-    <Compile Include="$(PluginSource)/AdError.cs;$(PluginSource)/RewardItem.cs;$(PluginSource)/UnsupportedPlatform.cs" />
-    <Compile Include="$(PluginSource)/Services/*AdService.cs;$(PluginSource)/Configuration/VideoOptions.cs" />
+    <Compile Include="$(PluginSource)/NativeAd.cs;$(PluginSource)/Services/NativeAdService.cs;$(PluginSource)/Configuration/VideoOptions.cs;$(PluginSource)/UnsupportedPlatform.cs" />
   </ItemGroup>
 </Project>

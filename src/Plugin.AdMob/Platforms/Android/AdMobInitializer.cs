@@ -55,6 +55,8 @@ internal static class AdMobInitializer
                 {
                     if (_initialization.Task.IsFaulted)
                     {
+                        // The caller may have handled the load failure without awaiting Initialization.
+                        _ = _initialization.Task.Exception;
                         _initialization = CreateInitialization();
                     }
 

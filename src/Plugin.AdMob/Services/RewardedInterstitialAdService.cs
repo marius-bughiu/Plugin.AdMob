@@ -20,7 +20,9 @@ public interface IRewardedInterstitialAdService
     IRewardedInterstitialAd CreateAd(string? adUnitId = null);
     
     /// <summary>
-    /// Preloads an ad given the specified ad unit ID. If no ad unit ID is specified, <see cref="AdConfig.DefaultRewardedInterstitialAdUnitId" /> will be used. If consent doesn't allow ad requests yet, the ad is loaded as soon as it does.
+    /// Preloads an ad given the specified ad unit ID. If no ad unit ID is specified, <see cref="AdConfig.DefaultRewardedInterstitialAdUnitId" /> will be used.
+    /// On Android and iOS, the service waits until consent allows ad requests.
+    /// On Windows and Mac Catalyst, the service raises <see cref="OnAdFailedToLoad" /> without waiting for consent.
     /// </summary>
     /// <param name="adUnitId">The ad unit ID.</param>
     /// <param name="onUserEarnedReward">A callback which is invoked when the user has earned a reward.</param>

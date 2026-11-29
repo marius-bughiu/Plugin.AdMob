@@ -81,6 +81,60 @@ internal static class ConsentGateTests
             starts = 0;
         }
     }
+
+    internal static void RunServiceCancellation()
+    {
+        var consent = new FakeConsent();
+        var appOpen = new AppOpenAdService(consent);
+        var interstitial = new InterstitialAdService(consent);
+        var rewarded = new RewardedAdService(consent);
+        var rewardedInterstitial = new RewardedInterstitialAdService(consent);
+        var loaded = new List<string>();
+        appOpen.OnAdLoaded += (sender, _) => loaded.Add(((IAppOpenAd)sender!).AdUnitId);
+        interstitial.OnAdLoaded += (sender, _) => loaded.Add(((IInterstitialAd)sender!).AdUnitId);
+        rewarded.OnAdLoaded += (sender, _) => loaded.Add(((IRewardedAd)sender!).AdUnitId);
+        rewardedInterstitial.OnAdLoaded += (sender, _) => loaded.Add(((IRewardedInterstitialAd)sender!).AdUnitId);
+
+        PrepareAll("first");
+        var firstNotification = consent.CaptureNotification();
+        PrepareAll("replacement");
+        if (loaded.Count != 0 || consent.Subscribers != 4)
+        {
+            throw new Exception("Each service must wait for consent with only its replacement request subscribed.");
+        }
+
+        consent.Allowed = true;
+        firstNotification();
+        if (loaded.Count != 0 || consent.Subscribers != 4)
+        {
+            throw new Exception("A captured consent notification must not start the cancelled service requests.");
+        }
+
+        var replacementNotification = consent.CaptureNotification();
+        replacementNotification();
+        replacementNotification();
+        string[] expected =
+        [
+            "app-open-replacement",
+            "interstitial-replacement",
+            "rewarded-replacement",
+            "rewarded-interstitial-replacement"
+        ];
+        if (!loaded.Order().SequenceEqual(expected.Order()) || consent.Subscribers != 0)
+        {
+            throw new Exception($"Each service must load only its replacement ad once and unsubscribe. Loaded: {string.Join(", ", loaded)}.");
+        }
+
+        Console.WriteLine("PASS: all four ad services cancel replaced requests while waiting for consent.");
+
+        void PrepareAll(string suffix)
+        {
+            appOpen.PrepareAd($"app-open-{suffix}");
+            interstitial.PrepareAd($"interstitial-{suffix}");
+            rewarded.PrepareAd($"rewarded-{suffix}");
+            rewardedInterstitial.PrepareAd($"rewarded-interstitial-{suffix}");
+        }
+    }
 }
 
 internal sealed class FakeConsent : IAdConsentService

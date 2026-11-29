@@ -1,10 +1,21 @@
 This page lists what to change in your app when you update `Plugin.AdMob`, newest release first.
 
-## Ad loading behavior in the next release
+## Upgrading from 11.0.0.0 to 11.0.10.0
 
-- On Android, SDK startup failure faults the current `IMobileAdsService.Initialization` task. A later ad request starts a new attempt. Handle the original exception and read the property again once the retry starts.
-- Android ad requests queued during a failed startup raise their load-failure events. Request another load to retry.
-- On Windows and Mac Catalyst, full-screen `PrepareAd()` raises `OnAdFailedToLoad`. Avoid retrying unsupported-platform failures unconditionally.
+### Behavior changes
+
+#### Android
+
+- A missing `com.google.android.gms.ads.APPLICATION_ID` manifest entry now faults `IMobileAdsService.Initialization` and reports the error through `OnAdFailedToLoad` for each affected ad request. Before, the first SDK startup trigger threw `InvalidOperationException`, whether it was `Load()`, `PrepareAd()`, a banner, or a consent update. Later requests and `Initialization` then waited indefinitely.
+- If `MobileAds.Initialize` throws, requests waiting for startup now fail through `OnAdFailedToLoad`. Before, they remained queued and could load after a later attempt succeeded. A `BannerAd` or an auto-loading `NativeAdView` stays empty until you recreate it. An adaptive banner also reloads when its width changes.
+- If you retry from `OnAdFailedToLoad`, schedule the retry after a delay. Calling `PrepareAd()` immediately from the handler can keep the main thread busy while startup keeps failing.
+- The next ad request starts another SDK attempt. A consent update alone leaves the failed attempt in place. Once a retry starts, reading `Initialization` again returns its new task. A task obtained for the failed attempt stays faulted. If your code awaits `Initialization.WaitAsync(timeout)`, handle the startup exception as well as `TimeoutException`. The wait can now throw the startup exception immediately.
+
+These SDK startup changes are specific to Android.
+
+#### Windows and Mac Catalyst
+
+- The four full-screen ad services now raise `OnAdFailedToLoad` when you call `PrepareAd()`, without waiting for consent. Before, the default consent check could leave the request waiting indefinitely. Handle the unsupported-platform error without retrying it.
 
 ## Upgrading from 10.0.x to 11.0.0.0
 
