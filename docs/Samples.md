@@ -2,7 +2,7 @@ Check out the [samples](https://github.com/marius-bughiu/Plugin.AdMob/tree/main/
 
 ## Ad Inspector
 
-In the MAUI sample on Android or iOS, complete the consent flow and tap **Open Ad Inspector** on a registered test device. Use it to inspect ad requests and mediation adapters. To register your device, see [Enable test devices on Android](https://developers.google.com/admob/android/next-gen/test-ads#enable_test_devices) or [Enable test devices on iOS](https://developers.google.com/admob/ios/test-ads#enable_test_devices).
+In `Foo.Bar.SampleApp` on Android or iOS, complete the consent flow and tap **Open Ad Inspector** to inspect ad requests and mediation adapters. Emulators and simulators are test devices automatically. To use a physical device, register it with `AdConfig.AddTestDevice("<device-id>")` in `MauiProgram.cs` (see [Test devices](Configuration.md#test-devices)). The SDK prints the device ID to the device log when the app first requests an ad.
 
 | Type | iOS | Android |
 |---|---|---|

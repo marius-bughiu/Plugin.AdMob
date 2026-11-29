@@ -49,7 +49,7 @@
                 <Button
                     Margin="16,0"
                     Text="Open Ad Inspector"
-                    SemanticProperties.Hint="Opens Google Mobile Ads diagnostics on a registered test device"
+                    SemanticProperties.Hint="Opens Google Mobile Ads diagnostics on a test device"
                     Clicked="OnAdInspectorClicked" />
 
                 <Label Padding="16,0" Text="Interstitial:" />
