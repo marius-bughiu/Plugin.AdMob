@@ -19,6 +19,7 @@ internal partial class BannerAdHandler : ViewHandler<BannerAd, BannerView>
     private NSTimer? _resizeTimer;
     private int _latestLoad;
     private bool _disconnected;
+    private string? _adUnitId;
 
     public static IPropertyMapper<BannerAd, BannerAdHandler> PropertyMapper
         = new PropertyMapper<BannerAd, BannerAdHandler>(ViewMapper);
@@ -65,10 +66,10 @@ internal partial class BannerAdHandler : ViewHandler<BannerAd, BannerView>
     {
         _adConsentService = IPlatformApplication.Current!.Services.GetRequiredService<IAdConsentService>();
 
-        var adUnitId = GetAdUnitId();
+        _adUnitId = GetAdUnitId();
         var adView = new BannerView()
         {
-            AdUnitId = adUnitId
+            AdUnitId = _adUnitId
         };
 
         MobileAds.SharedInstance.RequestConfiguration.ApplyGlobalAdConfiguration();
@@ -78,7 +79,8 @@ internal partial class BannerAdHandler : ViewHandler<BannerAd, BannerView>
         adView.AdReceived += VirtualView.RaiseOnAdLoaded;
         adView.ReceiveAdFailed += _onReceiveAdFailed;
         adView.ImpressionRecorded += VirtualView.RaiseOnAdImpression;
-        adView.PaidEventHandler = value => VirtualView.RaiseOnAdPaid(value.ToRevenueEventArgs(adUnitId));
+        adView.PaidEventHandler = PaidEventHandlers.Create(this, static (handler, value) =>
+            handler.VirtualView.RaiseOnAdPaid(value.ToRevenueEventArgs(handler._adUnitId)));
         adView.ClickRecorded += VirtualView.RaiseOnAdClicked;
         adView.WillPresentScreen += VirtualView.RaiseOnAdOpened;
         adView.ScreenDismissed += VirtualView.RaiseOnAdClosed;

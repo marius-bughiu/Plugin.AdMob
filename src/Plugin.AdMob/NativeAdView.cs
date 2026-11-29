@@ -126,7 +126,7 @@ public class NativeAdView : ContentView
     internal void RaiseOnAdLoaded(object? sender, EventArgs e) => OnAdLoaded?.Invoke(sender, e);
     internal void RaiseOnAdFailedToLoad(object? sender, IAdError e) => OnAdFailedToLoad?.Invoke(sender, e);
     internal void RaiseOnAdImpression(object? sender, EventArgs e) => OnAdImpression?.Invoke(sender, e);
-    internal void RaiseOnAdPaid(object? sender, AdRevenueEventArgs e) => OnAdPaid?.Invoke(this, e);
+    internal void RaiseOnAdPaid(object? sender, AdRevenueEventArgs e) => OnAdPaid?.Invoke(sender, e);
     internal void RaiseOnAdClicked(object? sender, EventArgs e) => OnAdClicked?.Invoke(sender, e);
     internal void RaiseOnAdSwiped(object? sender, EventArgs e) => OnAdSwiped?.Invoke(sender, e);
     internal void RaiseOnAdOpened(object? sender, EventArgs e) => OnAdOpened?.Invoke(sender, e);

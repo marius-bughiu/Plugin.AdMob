@@ -193,7 +193,7 @@ jobs:
           # would tear down the log reader and leave the app running.
           xcrun simctl launch --console-pty "$udid" com.plugin.admob.devicetests > sim.log 2>&1 &
           launch_pid=$!
-          for _ in $(seq 1 120); do
+          for _ in $(seq 1 180); do
             if grep -qF "SUMMARY_ALL" sim.log 2>/dev/null; then break; fi
             sleep 5
           done
@@ -222,4 +222,10 @@ jobs:
           if ! grep -F "SUMMARY_BANNER" sim.log | tail -1 | grep -q "status=PASS"; then
             echo "::warning::Banner ad didn't load on the iOS simulator (fill is advisory on iOS)."
           fi
-          echo "Device-test gate passed (app started, consent completed)."
+          lifetime=$(grep -F "format=ios-lifetime " sim.log | tail -1 || true)
+          case "$lifetime" in
+            *"status=PASS "*) ;;
+            *"status=SKIP "*) echo "::warning::iOS ad lifetime checks could not complete a load and reload." ;;
+            *) echo "::error::iOS ad lifetime checks failed or did not finish."; exit 1 ;;
+          esac
+          echo "Device-test gate passed (app started, consent completed, lifetime checked)."

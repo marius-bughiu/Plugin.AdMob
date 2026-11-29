@@ -74,6 +74,10 @@ internal static class AdLoadHarness
             await RunNativeAsync("native-video", native.CreateAd(null, new VideoOptions { StartMuted = true })),
         };
 
+#if IOS
+        results.Add(await IosAdLifetimeChecks.RunAsync(bannerHost, appOpen, interstitial, rewarded, rewardedInterstitial, native));
+#endif
+
         var passed = results.Count(x => x);
 
         HarnessLog.Line($"SUMMARY_BANNER status={(banner ? "PASS" : "FAIL")}");

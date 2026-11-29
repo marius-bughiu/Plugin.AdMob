@@ -63,7 +63,7 @@ The same `OnAdFailedToLoad` event exists on `InterstitialAd`, `RewardedAd`, `Rew
 - **iOS:** `Request Error: No ad to show.` (`Error Domain=com.google.admob Code=1`)
 - **Android:** `No fill.` (error code `3`)
 
-Use the error code and message to identify no-fill. When `ResponseId` is available, include it in logs or support reports so the response can be traced.
+Use the error code and message to identify no-fill. A populated `ResponseId` on a no-fill load error confirms that the request reached Google and Google chose not to serve an ad. This distinguishes a genuine no-fill from a network block, a missing app ID, or consent preventing the request. On a show error, `ResponseId` identifies the ad that already loaded. When `ResponseId` is available, include it in logs or support reports so the response can be traced.
 
 ### Fix / mitigation
 

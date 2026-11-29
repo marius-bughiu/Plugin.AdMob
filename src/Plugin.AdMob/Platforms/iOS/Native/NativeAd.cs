@@ -90,11 +90,7 @@ internal partial class NativeAd : NativeAdLoaderDelegate
 
     public override void DidReceiveNativeAd(AdLoader adLoader, Google.MobileAds.NativeAd nativeAd)
     {
-        if (_ad is not null)
-        {
-            _ad.PaidEventHandler = null;
-        }
-
+        // An attached NativeAdView may still display the previous ad and report its impression.
         _ad = nativeAd;
         IsLoaded = true;
 

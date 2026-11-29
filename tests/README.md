@@ -11,6 +11,7 @@ time-driven risk that source-only CI can't catch.
 | Project | What it is | Used by |
 |---|---|---|
 | [`Plugin.AdMob.PackageConsumer`](Plugin.AdMob.PackageConsumer/) | A MAUI **library** that references the **published** NuGet across all 4 target frameworks. Pure restore + build smoke. | `nightly.yml` |
+| [`Plugin.AdMob.DiagnosticsTests`](Plugin.AdMob.DiagnosticsTests/) | A managed console runner for paid delegate lifetime, event delivery, and error metadata. | `build.yml` |
 | [`Plugin.AdMob.DeviceTests`](Plugin.AdMob.DeviceTests/) | A MAUI **app** that runs the plugin's default consent flow, then loads every ad format with Google's test units and asserts `OnAdLoaded` fires, logging results under the `AdMobHarness` tag. | `device-tests.yml` |
 
 Both switch between referencing the **source** and the **published package** via MSBuild
@@ -147,8 +148,12 @@ From the repository root, run the managed checks with the .NET 11 SDK:
 dotnet run -c Release --project tests/Plugin.AdMob.DiagnosticsTests
 ```
 
-The managed runner uses a stand-in for the SDK delegate. Test the native paths separately
-on registered Android and iOS test devices:
+The managed runner uses a stand-in for the SDK delegate. The iOS device harness also
+checks that wrappers can be collected after loading and reloading each full-screen and
+native format and after removing a loaded banner from its layout. It runs in Debug on
+the simulator and reports cases that cannot get a fill as skipped.
+
+Test the native SDK payloads separately on registered Android and iOS test devices:
 
 - Compare a paid callback on the banner, native, and four full-screen formats with
   the native SDK payload. Check the amount, currency code, precision, and ad unit ID.
