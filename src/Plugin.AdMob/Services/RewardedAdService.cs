@@ -20,7 +20,9 @@ public interface IRewardedAdService
     IRewardedAd CreateAd(string? adUnitId = null);
 
     /// <summary>
-    /// Preloads an ad given the specified ad unit ID. If no ad unit ID is specified, <see cref="AdConfig.DefaultRewardedAdUnitId" /> will be used. If consent doesn't allow ad requests yet, the ad is loaded as soon as it does.
+    /// Preloads an ad given the specified ad unit ID. If no ad unit ID is specified, <see cref="AdConfig.DefaultRewardedAdUnitId" /> will be used.
+    /// On Android and iOS, the service waits until consent allows ad requests.
+    /// On Windows and Mac Catalyst, the service raises <see cref="OnAdFailedToLoad" /> without waiting for consent.
     /// </summary>
     /// <param name="adUnitId">The ad unit ID.</param>
     /// <param name="onUserEarnedReward">A callback which is invoked when the user has earned a reward.</param>
@@ -52,9 +54,7 @@ internal class RewardedAdService(IAdConsentService _adConsentService)
 {
     private IRewardedAd? _rewardedAd;
     private readonly ConsentGate _consentGate = new(_adConsentService);
-    private bool _hasPendingAd;
-    private string? _pendingAdUnitId;
-    private Action<RewardItem>? _pendingOnUserEarnedReward;
+    private ConsentGate.PendingRequest? _pendingAd;
 
     public bool IsAdLoaded => _rewardedAd?.IsLoaded ?? false;
 
@@ -75,8 +75,8 @@ internal class RewardedAdService(IAdConsentService _adConsentService)
 
     public void PrepareAd(string? adUnitId = null, Action<RewardItem>? onUserEarnedReward = null)
     {
-        _adConsentService.OnConsentInfoUpdated -= OnConsentInfoUpdated;
-        _hasPendingAd = false;
+        _pendingAd?.Dispose();
+        _pendingAd = null;
 
         if (_rewardedAd is not null)
         {
@@ -85,15 +85,13 @@ internal class RewardedAdService(IAdConsentService _adConsentService)
             _rewardedAd = null;
         }
 
-        if (CanRequestAds() is false)
-        {
-            _hasPendingAd = true;
-            _pendingAdUnitId = adUnitId;
-            _pendingOnUserEarnedReward = onUserEarnedReward;
-            _adConsentService.OnConsentInfoUpdated += OnConsentInfoUpdated;
-            return;
-        }
+        var pendingAd = _consentGate.CreateRequest(() => LoadPreparedAd(adUnitId, onUserEarnedReward));
+        _pendingAd = pendingAd;
+        pendingAd.Start();
+    }
 
+    private void LoadPreparedAd(string? adUnitId, Action<RewardItem>? onUserEarnedReward)
+    {
         var rewardedAd = CreateAd(adUnitId);
         rewardedAd.OnAdLoaded += OnAdLoadedInternal;
         rewardedAd.OnAdFailedToLoad += OnAdFailedToLoadInternal;
@@ -123,24 +121,6 @@ internal class RewardedAdService(IAdConsentService _adConsentService)
 #else
         return adUnitId ?? string.Empty;
 #endif
-    }
-
-    private bool CanRequestAds()
-    {
-        if (AdConfig.DisableConsentCheck)
-        {
-            return true;
-        }
-
-        return _adConsentService.CanRequestAds();
-    }
-
-    private void OnConsentInfoUpdated(object? sender, IConsentInformation? e)
-    {
-        if (_hasPendingAd && CanRequestAds())
-        {
-            PrepareAd(_pendingAdUnitId, _pendingOnUserEarnedReward);
-        }
     }
 
     private void OnAdLoadedInternal(object? sender, EventArgs e)
