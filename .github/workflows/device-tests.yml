@@ -121,8 +121,18 @@ jobs:
           disk-size: 8G
           force-avd-creation: false
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -no-metrics
           script: bash tests/ci/run-android-harness.sh
+
+      - name: Upload Android diagnostics
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-diagnostics-net10.0
+          path: ${{ runner.temp }}/android-diagnostics
+          if-no-files-found: ignore
+          retention-days: 14
+          overwrite: true
 
   ios:
     name: ios simulator
