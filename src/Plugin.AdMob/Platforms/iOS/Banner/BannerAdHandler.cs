@@ -19,6 +19,7 @@ internal partial class BannerAdHandler : ViewHandler<BannerAd, BannerView>
     private NSTimer? _resizeTimer;
     private int _latestLoad;
     private bool _disconnected;
+    private string? _adUnitId;
 
     public static IPropertyMapper<BannerAd, BannerAdHandler> PropertyMapper
         = new PropertyMapper<BannerAd, BannerAdHandler>(ViewMapper);
@@ -52,6 +53,7 @@ internal partial class BannerAdHandler : ViewHandler<BannerAd, BannerView>
         platformView.AdReceived -= VirtualView.RaiseOnAdLoaded;
         platformView.ReceiveAdFailed -= _onReceiveAdFailed;
         platformView.ImpressionRecorded -= VirtualView.RaiseOnAdImpression;
+        platformView.PaidEventHandler = null;
         platformView.ClickRecorded -= VirtualView.RaiseOnAdClicked;
         platformView.WillPresentScreen -= VirtualView.RaiseOnAdOpened;
         platformView.ScreenDismissed -= VirtualView.RaiseOnAdClosed;
@@ -64,18 +66,21 @@ internal partial class BannerAdHandler : ViewHandler<BannerAd, BannerView>
     {
         _adConsentService = IPlatformApplication.Current!.Services.GetRequiredService<IAdConsentService>();
 
+        _adUnitId = GetAdUnitId();
         var adView = new BannerView()
         {
-            AdUnitId = GetAdUnitId()
+            AdUnitId = _adUnitId
         };
 
         MobileAds.SharedInstance.RequestConfiguration.ApplyGlobalAdConfiguration();
 
-        _onReceiveAdFailed = (s, e) => VirtualView.RaiseOnAdFailedToLoad(this, new AdError(e.Error.DebugDescription));
+        _onReceiveAdFailed = (_, e) => VirtualView.RaiseOnAdFailedToLoad(this, e.Error.ToAdError());
 
         adView.AdReceived += VirtualView.RaiseOnAdLoaded;
         adView.ReceiveAdFailed += _onReceiveAdFailed;
         adView.ImpressionRecorded += VirtualView.RaiseOnAdImpression;
+        adView.PaidEventHandler = PaidEventHandlers.Create(this, static (handler, value) =>
+            handler.VirtualView.RaiseOnAdPaid(value.ToRevenueEventArgs(handler._adUnitId)));
         adView.ClickRecorded += VirtualView.RaiseOnAdClicked;
         adView.WillPresentScreen += VirtualView.RaiseOnAdOpened;
         adView.ScreenDismissed += VirtualView.RaiseOnAdClosed;

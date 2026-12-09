@@ -94,3 +94,18 @@ jobs:
               '```' | Out-File $env:GITHUB_STEP_SUMMARY -Append
             }
           }
+
+  diagnostics-tests:
+    name: Managed diagnostics tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Check paid delegates and error metadata
+        run: dotnet run -c Release --project tests/Plugin.AdMob.DiagnosticsTests
