@@ -14,6 +14,12 @@ PKG="com.plugin.admob.devicetests"
 TAG="AdMobHarness"
 REQUIRE_ALL="${REQUIRE_ALL:-false}"
 APK="${APK:?APK env var not set}"
+DIAG_DIR="${RUNNER_TEMP:-/tmp}/android-diagnostics"
+
+app_pids() {
+  adb logcat -d -b events 2>/dev/null | awk -v pkg="$PKG" '
+    / am_proc_start: / { s = $0; sub(/.* am_proc_start: \[/, "", s); split(s, f, ","); if (f[4] == pkg) print f[2] }' | sort -u || true
+}
 
 # Dumped whenever the harness produces no usable result. Without this a startup crash is
 # invisible: the tag-filtered log below is simply empty and says nothing about why.
@@ -21,32 +27,72 @@ dump_diagnostics() {
   echo "===== app process ====="
   adb shell pidof "$PKG" || echo "(app is not running)"
   echo "===== crash buffer ====="
-  adb logcat -d -b crash 2>/dev/null | tail -80 || true
+  adb logcat -d -b crash 2>/dev/null || true
   echo "===== app lifecycle events ====="
-  adb logcat -d -b events 2>/dev/null | grep -E "am_(proc_died|kill|crash|anr|low_memory)|$PKG" | tail -40 || true
-  pid=$(adb logcat -d -s "${TAG}:I" | awk '/START/ { print $3; exit }')
-  if [ -n "$pid" ]; then
+  adb logcat -d -b events 2>/dev/null | grep -E "am_(proc_start|proc_died|kill|crash|anr|low_memory)|wm_relaunch|configuration_changed|$PKG" | tail -150 || true
+  echo "===== app exit info ====="
+  adb shell dumpsys activity exit-info "$PKG" 2>/dev/null | head -60 || true
+  for pid in $(app_pids); do
     echo "===== app process $pid log ====="
-    adb logcat -d -b main,system 2>/dev/null | awk -v pid="$pid" '$3 == pid' | tail -150 || true
-  fi
+    adb logcat -d -b main,system,crash 2>/dev/null | awk -v pid="$pid" '$3 == pid' | tail -400 || true
+  done
   echo "===== last 120 log lines (unfiltered) ====="
   adb logcat -d 2>/dev/null | tail -120 || true
+  mkdir -p "$DIAG_DIR"
+  adb logcat -d -b all > "$DIAG_DIR/logcat.txt" 2>/dev/null || true
+  for tag in data_app_native_crash data_app_crash SYSTEM_TOMBSTONE; do
+    adb shell dumpsys -t 60 dropbox --print "$tag" > "$DIAG_DIR/dropbox-$tag.txt" 2>/dev/null || true
+  done
+  echo "The full logcat and DropBox's crash entries are in the android-diagnostics artifact."
 }
 
 echo "Installing $APK"
 adb install -r "$APK"
+
+echo "Device: $(adb shell getprop ro.build.fingerprint | tr -d '\r')"
+adb shell dumpsys webviewupdate 2>/dev/null | grep -F "Current WebView package" || true
+
+settling=$SECONDS
+if out=$(timeout 120 adb shell am wait-for-broadcast-barrier --flush-broadcast-loopers --flush-application-threads 2>&1); then
+  echo "Broadcast barrier passed after $((SECONDS - settling))s: $(printf '%s' "$out" | tr -d '\r' | tail -1)"
+else
+  echo "::notice::Broadcast barrier stopped after $((SECONDS - settling))s: $(printf '%s' "$out" | tr -d '\r' | tail -1)"
+fi
+if adb shell dumpsys package android 2>/dev/null | grep -F "overlay paths:" >/dev/null; then
+  overlays=$SECONDS
+  until adb shell dumpsys package "$PKG" 2>/dev/null | grep -F "overlay paths:" >/dev/null; do
+    if [ $((SECONDS - overlays)) -ge 60 ]; then
+      echo "::notice::$PKG still had no overlay paths $((SECONDS - overlays))s after the broadcast barrier."
+      break
+    fi
+    sleep 1
+  done
+fi
+echo "Settled for $((SECONDS - settling))s after the install."
 
 adb logcat -G 16M || true
 adb logcat -c
 echo "Launching $PKG"
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null
 
-# Wait for the harness to emit its final summary line (or time out).
-deadline=$((SECONDS + 600))
-while [ "$SECONDS" -lt "$deadline" ]; do
+launched=$SECONDS
+seen=false
+missing=0
+while [ "$SECONDS" -lt $((launched + 600)) ]; do
   if adb logcat -d -s "${TAG}:I" | grep -qF "SUMMARY_ALL"; then break; fi
+  case "$(adb shell "pidof $PKG >/dev/null && echo up || echo down" 2>/dev/null | tr -d '\r' || true)" in
+    up) seen=true; missing=0 ;;
+    down) missing=$((missing + 1)) ;;
+  esac
+  if [ "$missing" -ge 3 ] && { $seen || [ $((SECONDS - launched)) -ge 60 ]; }; then
+    echo "$PKG stopped running $((SECONDS - launched))s after launch."
+    break
+  fi
   sleep 5
 done
+
+echo "===== activity relaunches ====="
+adb logcat -d -b events 2>/dev/null | grep -F "wm_relaunch" | grep -F "$PKG" || echo "(none)"
 
 echo "===== harness log ====="
 adb logcat -d -s "${TAG}:I" || true
