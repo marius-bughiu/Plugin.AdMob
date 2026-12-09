@@ -30,7 +30,7 @@ jobs:
     if: (inputs.ref || github.ref_name) != 'main'
     runs-on: ubuntu-latest
     outputs:
-      bump: ${{ steps.check.outputs.bump }}
+      bump: ${{ steps.ready.outputs.bump || steps.check.outputs.bump }}
       current: ${{ steps.check.outputs.current }}
       latest: ${{ steps.check.outputs.latest }}
       base: ${{ steps.check.outputs.base }}
@@ -54,9 +54,9 @@ jobs:
           echo "validate=bump-maui-${BASE//\//-}-validate" >> "$GITHUB_OUTPUT"
           current=$(sed -n 's:.*<MauiPackageVersion>\(.*\)</MauiPackageVersion>.*:\1:p' src/Plugin.AdMob/Plugin.AdMob.csproj)
           major=${current%%.*}
-          latest=$(curl -sf https://api.nuget.org/v3-flatcontainer/microsoft.maui.controls/index.json |
+          latest=$(curl -sf --retry 3 https://api.nuget.org/v3-flatcontainer/microsoft.maui.controls/index.json |
             jq -r --arg m "$major" '.versions[] | select(startswith($m + ".") and (contains("-") | not))' |
-            sort -V | tail -n 1)
+            sort -V | tail -n 1) || latest=
           if [ -z "$current" ] || [ -z "$latest" ]; then
             echo "::error::Could not determine MAUI versions (current='$current', latest='$latest')"
             exit 1
@@ -69,6 +69,58 @@ jobs:
           else
             echo "bump=false" >> "$GITHUB_OUTPUT"
             echo "MAUI $current is up to date on $BASE"
+          fi
+
+      - uses: actions/setup-dotnet@v6
+        if: steps.check.outputs.bump == 'true'
+        continue-on-error: true
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Check that the release's dependencies are on nuget.org
+        id: ready
+        if: steps.check.outputs.bump == 'true'
+        continue-on-error: true
+        timeout-minutes: 10
+        env:
+          LATEST: ${{ steps.check.outputs.latest }}
+        run: |
+          probe="$RUNNER_TEMP/maui-probe"
+          mkdir -p "$probe"
+          cat > "$probe/probe.csproj" <<XML
+          <Project Sdk="Microsoft.NET.Sdk">
+            <PropertyGroup>
+              <TargetFramework>net${LATEST%%.*}.0</TargetFramework>
+            </PropertyGroup>
+            <ItemGroup>
+              <PackageReference Include="Microsoft.Maui.Controls" Version="$LATEST" />
+              <PackageReference Include="Microsoft.AspNetCore.Components.WebView.Maui" Version="$LATEST" />
+            </ItemGroup>
+          </Project>
+          XML
+          if dotnet restore "$probe/probe.csproj" --source https://api.nuget.org/v3/index.json --packages "$probe/packages"; then
+            echo "bump=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          assets="$probe/obj/project.assets.json"
+          missing=$(jq -r '[.logs[]? | select(.level == "Error" and ((.code // "") | test("^NU110[123]$"))) | .libraryId // empty] | unique | join(", ")' "$assets") || missing=
+          other=$(jq -r '[.logs[]? | select(.level == "Error" and ((.code // "") | test("^NU110[123]$") | not)) | .code // "?"] | unique | join(", ")' "$assets") || other=
+          if [ -z "$missing" ] || [ -n "$other" ]; then
+            echo "::warning::The restore probe for MAUI $LATEST failed (${other:-see its log}), so validate-build decides."
+            echo "bump=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          age=$(curl -sf --retry 3 --retry-all-errors --compressed "https://api.nuget.org/v3/registration5-gz-semver2/microsoft.maui.controls/$LATEST.json" |
+            jq -e '(now - (.published[0:19] + "Z" | fromdateiso8601)) / 86400 | floor') || {
+            echo "::warning::Could not read when MAUI $LATEST was published, so its age counts as 0 days."
+            age=0
+          }
+          if [ "$age" -lt 7 ]; then
+            echo "::notice::MAUI $LATEST needs $missing, which nuget.org doesn't have yet. Deferring the bump."
+            echo "bump=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::MAUI $LATEST still needs $missing, which nuget.org lacks $age days after the release."
+            echo "bump=true" >> "$GITHUB_OUTPUT"
           fi
 
   prepare:
