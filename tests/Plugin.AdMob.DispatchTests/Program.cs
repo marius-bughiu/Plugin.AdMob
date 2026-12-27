@@ -23,8 +23,20 @@ service.PrepareAd("service");
 direct.Load();
 Check(AdMobInitializer.Loads.Count == 0, "queued until initialization");
 
+// A queued ad can lose eligibility and hit a throwing provider when it
+// subscribes again. The initializer must still be able to report the failure.
+var broken = new Consent();
+var pending = new InterstitialAdService(broken);
+var recheckFailures = 0;
+pending.OnAdFailedToLoad += (_, _) => recheckFailures++;
+pending.PrepareAd("failed recheck");
+broken.Update(false);
+broken.AfterRead = () => broken.AfterRead = () => throw new InvalidOperationException("recheck");
+
 consent.Update(false);
 AdMobInitializer.Complete();
+broken.Update(true);
+Check(recheckFailures == 1 && broken.Subscribers == 0, "queued recheck failure reported once");
 Check(AdMobInitializer.Loads.Count == 0, "eligibility revoked during initialization");
 
 replacement.PrepareAd("latest");

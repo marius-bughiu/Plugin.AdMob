@@ -136,8 +136,9 @@ internal sealed class ConsentGate(IAdConsentService adConsentService)
             {
                 // Use the initializer again on an eligible update so a send exception
                 // still reaches the usual platform failure callback.
-                _onFailed = null;
+                // Keep the failure callback until the immediate recheck succeeds.
                 gate.WaitForConsent(() => gate.Queue(load, failed));
+                _onFailed = null;
                 return;
             }
 
