@@ -8,6 +8,8 @@ Monetize your .NET MAUI app with Google AdMob ads on Android and iOS — banner,
 dotnet add package Plugin.AdMob
 ```
 
+**On .NET 10**, use `dotnet add package Plugin.AdMob --version 10.0.130` with [MAUI 10.0.130 or later in the 10.x line](https://github.com/marius-bughiu/Plugin.AdMob/blob/main/docs/Upgrading.md#update-net-maui-to-100130).
+
 ## Features
 
 |         | Banner | Interstitial | Rewarded | Rewarded interstitial | App open | Native | Native video | Consent (UMP) |
@@ -27,7 +29,7 @@ dotnet add package Plugin.AdMob
 
 ## Quick start
 
-**1. Install the package:**
+**1. Install the package** on .NET 11 with the command below. On .NET 10, use `dotnet add package Plugin.AdMob --version 10.0.130` instead.
 
 ```bash
 dotnet add package Plugin.AdMob
@@ -36,6 +38,8 @@ dotnet add package Plugin.AdMob
 **2. Initialize the plugin** in your `MauiProgram.cs`:
 
 ```csharp
+using Plugin.AdMob;
+
 builder
     .UseMauiApp<App>()
     .UseAdMob();

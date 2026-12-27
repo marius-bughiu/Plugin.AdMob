@@ -75,8 +75,17 @@ jobs:
       - name: Build (${{ matrix.tfm }})
         shell: pwsh
         run: |
-          dotnet build ${{ matrix.project }} -p:TargetFrameworks=${{ matrix.tfm }} -warnaserror:NU1605 --nologo | Tee-Object -FilePath build.log
+          # Keep the source gate (including bump-maui) on the tracked release on all four
+          # platforms. The separate package check below uses the actual dependency floor.
+          [xml]$plugin = Get-Content src/Plugin.AdMob/Plugin.AdMob.csproj
+          $tracked = $plugin.SelectSingleNode('/Project/PropertyGroup/MauiPackageVersion').InnerText
+          dotnet build ${{ matrix.project }} -p:TargetFrameworks=${{ matrix.tfm }} -p:MinimumMauiVersion=$tracked -warnaserror:NU1605 --nologo | Tee-Object -FilePath build.log
           exit $LASTEXITCODE
+
+      - name: Install the freshly packed plugin in a new MAUI app
+        if: matrix.workload == 'maui-android' || matrix.workload == 'maui-ios'
+        shell: bash
+        run: bash tests/first-install.sh ${{ matrix.tfm }}
 
       - name: Surface NU1608 native binding drift
         if: always()

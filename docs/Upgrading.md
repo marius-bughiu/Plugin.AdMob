@@ -8,7 +8,9 @@ This page lists what to change in your app when you update `Plugin.AdMob`, newes
 
 #### Target .NET 11
 
-Install the .NET 11 SDK (11.0.100 or later) with its MAUI workloads, change your app's `TargetFrameworks` from `net10.0-*` to `net11.0-*`, and update `Microsoft.Maui.Controls` to 11.0.0 or later (and `Microsoft.AspNetCore.Components.WebView.Maui` too in a Blazor Hybrid app). The package has only `net11.0` builds, so a `net10.0` project can't restore it. On iOS, .NET 11.0.100 needs Xcode 27.2.
+Install the .NET 11 SDK (11.0.100 or later) with its MAUI workloads, change your app's `TargetFrameworks` from `net10.0-*` to `net11.0-*`, and update `Microsoft.Maui.Controls` to 11.0.0 or later (and `Microsoft.AspNetCore.Components.WebView.Maui` too in a Blazor Hybrid app). On iOS, .NET 11.0.100 needs Xcode 27.2.
+
+On .NET 10, NuGet can restore Plugin.AdMob 11.0.0 but selects only build settings. No plugin assembly is available, so `using Plugin.AdMob;` fails with CS0246. Newer 11.x packages scope those settings to .NET 11, and restore on .NET 10 fails with NU1202 (incompatible package). To stay on .NET 10, [update MAUI to 10.0.130](#update-net-maui-to-100130) and run `dotnet add package Plugin.AdMob --version 10.0.130`.
 
 #### Update the platform conditions in your project
 
