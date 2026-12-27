@@ -15,6 +15,57 @@ and then place the banner in your page.
 > [!NOTE]
 > The `AdUnitId` is optional when using test ads. You can enable test ads by setting `AdConfig.UseTestAdUnitIds` to `true`.
 
+### A test banner in C#
+
+Constructing a `BannerAd` leaves `IsLoaded` false. Add it to the layout of a page you display.
+MAUI creates the native view when it connects the page on Android or iOS. The plugin
+requests a banner once consent allows it. There is no separate load call.
+
+1. Complete [Setup](Setup.md), including the platform **app ID**. In your test app's
+   `MauiProgram.cs`, add `using Plugin.AdMob.Configuration;` beside `using Plugin.AdMob;` and set
+   `AdConfig.UseTestAdUnitIds = true;` before the existing `UseAdMob()` registration.
+   This selects [test ad units](Configuration.md#test-ad-units) across the app.
+2. Save this page as `BannerTestPage.cs`. It subscribes before adding the banner to the
+   bottom row and uses a separate label for the last result.
+
+```csharp
+using Microsoft.Maui;
+using Microsoft.Maui.Controls;
+using Plugin.AdMob;
+
+public sealed class BannerTestPage : ContentPage
+{
+    public BannerTestPage()
+    {
+        var status = new Label { Text = "Waiting for a banner" };
+        var banner = new BannerAd();
+
+        void Report(string result) =>
+            status.Dispatcher.Dispatch(() => status.Text = result);
+
+        banner.OnAdLoaded += (_, _) => Report("Banner loaded");
+        banner.OnAdFailedToLoad += (_, error) => Report("Banner load failed");
+
+        var layout = new Grid
+        {
+            RowDefinitions =
+            {
+                new RowDefinition(GridLength.Star),
+                new RowDefinition(GridLength.Auto)
+            }
+        };
+        layout.Add(status, 0, 0);
+        layout.Add(banner, 0, 1);
+        Content = layout;
+    }
+}
+```
+
+3. Display the page. For example, in a new MAUI test app, return
+   `new Window(new BannerTestPage())` from `App.CreateWindow`.
+   If the label stays on **Waiting for a banner**, follow the
+   [loading checks](Troubleshooting-Banner-ads.md).
+
 ### Supported sizes
 
 | AdSize | Width | Height |
