@@ -4,9 +4,77 @@ Interstitial ads are displayed using the `IInterstitialAdService` service. The s
 var interstitialAdService = IPlatformApplication.Current.Services.GetRequiredService<IInterstitialAdService>();
 ```
 
-Once you grab hold of the service instance, the next step is to preload the interstitial ad. You can do so by calling the `PrepareAd` method. You can pass your `adUnitId` as a parameter, or call it without any parameters to use the configured `AdConfig.DefaultInterstitialAdUnitId`. After the ad is prepared, simply call `ShowAd()` to display the interstitial ad.
+To preload, call `PrepareAd(adUnitId)` or use `PrepareAd()` with `AdConfig.DefaultInterstitialAdUnitId`. At a natural break, call `ShowAd()` if `IsAdLoaded` is true.
 
-### Interface
+## Continue after a full-screen ad
+
+Use `PrepareAd()` and `ShowAd()` if you only need load events. To resume a game when the ad closes or fails to appear, call `CreateAd()` instead. Keep that instance, subscribe on it and use its `Load()`, `IsLoaded` and `Show()`. The service tracks a separate ad.
+
+Create one `LevelBreak` when a level starts. Call `EndLevel(ContinueGame)` on the UI thread at the break, with your own method to start the next level. Configure a default interstitial unit first or set `AdConfig.UseTestAdUnitIds = true` in your test app.
+
+```csharp
+using System;
+using System.Diagnostics;
+using Plugin.AdMob;
+using Plugin.AdMob.Services;
+
+public sealed class LevelBreak
+{
+    private readonly IInterstitialAd ad;
+    private bool used;
+
+    public LevelBreak(IInterstitialAdService service)
+    {
+        ad = service.CreateAd();
+        ad.OnAdFailedToLoad += (_, error) => Debug.WriteLine(error.Message);
+        ad.Load();
+    }
+
+    public void EndLevel(Action continueGame)
+    {
+        if (used) return;
+        used = true;
+        if (!ad.IsLoaded)
+        {
+            continueGame();
+            return;
+        }
+
+        bool finished = false;
+        void Finish(object? sender, EventArgs args)
+        {
+            if (finished) return;
+            finished = true;
+            ad.OnAdDismissed -= Finish;
+            ad.OnAdFailedToShow -= Failed;
+            continueGame();
+        }
+
+        void Failed(object? sender, IAdError error)
+        {
+            Debug.WriteLine(error.Message);
+            Finish(null, EventArgs.Empty);
+        }
+
+        ad.OnAdDismissed += Finish;
+        ad.OnAdFailedToShow += Failed;
+        try { ad.Show(); }
+        catch (Exception error) when (!finished)
+        {
+            Debug.WriteLine(error.Message);
+            Finish(null, EventArgs.Empty);
+        }
+    }
+}
+```
+
+- **Still loading, failed to load or expired.** Skip that break. Showing from `OnAdLoaded` could interrupt the next level. A request can wait for [consent](Consent.md).
+- **Showing.** `OnAdShowed`, clicks and impressions do not end the break. Keep the instance alive until dismissal or a reported show failure. Use the captured ad in callbacks because the event sender can be a native SDK object on iOS.
+- **Rewarded formats.** Use the same events on the returned rewarded ad. Grant a reward only from `OnUserEarnedReward`. Dismissal alone says nothing about eligibility.
+
+Show only from an active screen with no other full-screen ad open. The catch handles a synchronous `Show()` exception separately from an SDK failure event. If the OS tears down the screen without a callback, restore your game from its own saved state.
+
+## Interface
 
 ```
 public interface IInterstitialAdService

@@ -54,16 +54,16 @@ Then complete the one-time platform configuration (Android manifest, iOS `Info.p
 </ContentPage>
 ```
 
-**4. Show an interstitial ad:**
+**4. Preload an interstitial ad.** Configure a default interstitial unit or set `AdConfig.UseTestAdUnitIds = true` in your test app. After startup, resolve `IInterstitialAdService` from `Plugin.AdMob.Services`.
 
 ```csharp
-var interstitialAdService = IPlatformApplication.Current.Services.GetRequiredService<IInterstitialAdService>();
+var interstitialAdService = IPlatformApplication.Current!.Services.GetRequiredService<IInterstitialAdService>();
 interstitialAdService.PrepareAd();
-// Once loaded (OnAdLoaded), e.g. between levels:
-interstitialAdService.ShowAd();
 ```
 
-**Tip:** no ad unit IDs yet? Set `AdConfig.UseTestAdUnitIds = true` to use Google's test ads while developing.
+Later, at a break between levels, check `interstitialAdService.IsAdLoaded`. Call `interstitialAdService.ShowAd()` only if ready. Otherwise continue the game.
+
+Need to know when to resume? Use `CreateAd()` and subscribe to `OnAdDismissed` and `OnAdFailedToShow` on the returned ad. See [continue after a full-screen ad](https://github.com/marius-bughiu/Plugin.AdMob/blob/main/docs/Interstitial-ads.md#continue-after-a-full-screen-ad) or [show an app open ad on return](https://github.com/marius-bughiu/Plugin.AdMob/blob/main/docs/App-open-ads.md#show-an-ad-on-return).
 
 ### 📽️ Video tutorial
 

@@ -4,9 +4,99 @@ App open ads are displayed using the `IAppOpenAdService` service. The service is
 var appOpenAdService = IPlatformApplication.Current.Services.GetRequiredService<IAppOpenAdService>();
 ```
 
-Once you grab hold of the service instance, the next step is to preload the app open ad. You can do so by calling the `PrepareAd` method. You can pass your `adUnitId` as a parameter, or call it without any parameters to use the configured `AdConfig.DefaultAppOpenAdUnitId`. After the ad is prepared, simply call `ShowAd()` to display the app open ad.
+For a service-managed ad, call `PrepareAd(adUnitId)` or use `PrepareAd()` with `AdConfig.DefaultAppOpenAdUnitId`. Check `IsAdLoaded` before calling `ShowAd()`. The example below uses `CreateAd()` instead so it can observe dismissal and failed shows.
 
-### Interface
+## Show an ad on return
+
+On Android and iOS, use the [MAUI window lifecycle](https://learn.microsoft.com/dotnet/maui/fundamentals/app-lifecycle). Record a background transition in `Stopped` and check for a ready ad on the next `Activated`. This skips first launch and ordinary focus changes. If loading finishes later, save the ad for another return.
+
+Create one `ReturnAd` per window and call `Attach(window, canShow)` once from `CreateWindow`. Pass the injected `IAppOpenAdService` to the constructor. Use `AdConfig.UseTestAdUnitIds = true` in a test app. Otherwise configure a default app open unit.
+
+`canShow` is your app's check. This example requires an ad-free loading screen at both departure and return. Return false during another full-screen ad, on a page with banners or native ads, or immediately before or after another ad. Track the other formats in your app and check `IsShowing` before presenting another full-screen ad. See [Google's placement guidance](https://support.google.com/admob/answer/9341964).
+
+```csharp
+using System;
+using System.Diagnostics;
+using Microsoft.Maui.Controls;
+using Plugin.AdMob;
+using Plugin.AdMob.Services;
+
+public sealed class ReturnAd(IAppOpenAdService service)
+{
+    private IAppOpenAd? current;
+    private bool loading;
+    private bool eligible;
+    public bool IsShowing { get; private set; }
+
+    public void Attach(Window window, Func<bool> canShow)
+    {
+        window.Stopped += (_, _) => eligible = !IsShowing && canShow();
+        window.Activated += (_, _) =>
+        {
+            if (!eligible) return;
+            eligible = false;
+            if (IsShowing || !canShow() || loading) return;
+
+            var ad = current;
+            if (ad is null || !ad.IsLoaded)
+            {
+                Preload();
+                return;
+            }
+
+            IsShowing = true;
+            try { ad.Show(); }
+            catch (Exception error) when (current == ad && IsShowing)
+            {
+                Debug.WriteLine(error.Message);
+                current = null;
+                IsShowing = false;
+            }
+        };
+        window.Destroying += (_, _) =>
+        {
+            eligible = IsShowing = false;
+            current = null;
+        };
+        Preload();
+    }
+
+    private void Preload()
+    {
+        var ad = service.CreateAd();
+        current = ad;
+        loading = true;
+        ad.OnAdLoaded += (_, _) => { if (current == ad) loading = false; };
+        ad.OnAdFailedToLoad += (_, error) =>
+        {
+            if (current != ad || !loading) return;
+            Debug.WriteLine(error.Message);
+            loading = false;
+            current = null;
+        };
+        ad.OnAdDismissed += (_, _) => Finish(ad);
+        ad.OnAdFailedToShow += (_, error) =>
+        {
+            Debug.WriteLine(error.Message);
+            Finish(ad);
+        };
+        ad.Load();
+    }
+
+    private void Finish(IAppOpenAd ad)
+    {
+        if (current != ad || !IsShowing) return;
+        IsShowing = false;
+        Preload();
+    }
+}
+```
+
+A dismissal or reported show failure prepares a fresh instance. After a load failure or a synchronous exception from `Show()`, the next eligible return retries the load. If the platform never reports an outcome, `IsShowing` stays true until the window is destroyed. The service's `ShowAd()` guard applies to its own prepared ad. It cannot coordinate separate instances or other formats.
+
+Try a first launch, a return after loading, a repeat activation without backgrounding and a return from another ad. Only the return with a ready ad on an eligible screen should show one.
+
+## Interface
 
 ```
 public interface IAppOpenAdService
