@@ -1,22 +1,102 @@
+## First test ad
+
+Start in a new .NET 11 MAUI app (`dotnet new maui`) with the mobile workloads installed. Use an Android emulator or iOS simulator. You only need to edit the platform file for the target you want to try.
+
+### Install and register the plugin
+
+**.NET 11** — Run this command in the app directory.
+
+```sh
+dotnet add package Plugin.AdMob --version 11.0.0
+```
+
+**.NET 10** — Follow the full [Android](#android-setup) or [iOS](#ios-setup) checklist as well as the shared code below. Use Microsoft.Maui.Controls `10.0.130` or later in the 10.0 line. If the template's `$(MauiVersion)` is older, update the Controls package reference before running `dotnet add package Plugin.AdMob --version 10.0.130`. Skip the .NET 11 command above.
+
+For either version, add these imports at the top of `MauiProgram.cs`.
+
+```csharp
+using Plugin.AdMob;
+using Plugin.AdMob.Configuration;
+```
+
+In `CreateMauiApp()`, add these two lines before `return builder.Build();`.
+
+```csharp
+AdConfig.UseTestAdUnitIds = true;
+builder.UseAdMob();
+```
+
+The test switch supplies Google's **ad unit ID** for the banner. You still need an **app ID** in the platform file. App IDs contain `~`. Ad unit IDs contain `/`.
+
+### Add the sample app ID
+
+**Android.** In `Platforms/Android/AndroidManifest.xml`, put this [sample app ID](https://developers.google.com/admob/android/next-gen/quick-start) inside the existing `<application>` element.
+
+```xml
+<meta-data android:name="com.google.android.gms.ads.APPLICATION_ID"
+           android:value="ca-app-pub-3940256099942544~3347511713" />
+```
+
+**iOS.** In `Platforms/iOS/Info.plist`, put this [sample app ID](https://developers.google.com/admob/ios/quick-start) inside the top-level `<dict>`.
+
+```xml
+<key>GADApplicationIdentifier</key>
+<string>ca-app-pub-3940256099942544~1458002511</string>
+```
+
+If the key already exists, keep just one entry. The stock .NET 11 template already includes Android's network permissions and sets the minimums to Android 24 and iOS 15.
+
+### Show a banner
+
+Add this attribute to the opening `ContentPage` tag in `MainPage.xaml`.
+
+```xml
+xmlns:admob="clr-namespace:Plugin.AdMob;assembly=Plugin.AdMob"
+```
+
+Wrap the template's `ScrollView` in a grid. Keep its original contents, including the counter button, and add `Grid.Row="1"` to the `ScrollView`. The banner gets its own full-width row.
+
+```xml
+<Grid RowDefinitions="Auto,*">
+    <admob:BannerAd />
+    <ScrollView Grid.Row="1">
+        <!-- Keep the existing VerticalStackLayout and its children here. -->
+    </ScrollView>
+</Grid>
+```
+
+Rebuild and launch the app. If a consent form appears, complete it. The plugin waits until Google's User Messaging Platform (UMP) allows ad requests. Look for a test banner above the page content. If the area stays blank or the app exits, [check the app ID, consent and banner events](Troubleshooting-Ads-not-showing.md#first-banner-stays-empty).
+
+## Before you publish
+
+- Replace each sample app ID with your own app ID for that platform. Configure your own [ad unit IDs](Configuration.md#default-ad-unit-ids) and remove the test override from production builds.
+- Configure and publish the applicable [consent messages](Consent.md) for your app in AdMob. Remove any test-only consent settings.
+- Check the [Android](#android-setup) and [iOS](#ios-setup) settings for each platform you ship. The iOS checklist includes attribution, tracking permission if requested, and the existing device-build settings.
+
 ## Initialization
 
-In your `MauiProgram.cs` call the following method on your app builder:
+Register `builder.UseAdMob();` once in `MauiProgram.cs`. If you followed the first test above, this is already done.
 
-```
-builder.UseAdMob()
-```
+With the default consent flow, the plugin starts the Google Mobile Ads SDK when UMP allows ad requests. Stored consent from a previous session can allow requests as soon as the session's consent update starts. Ads requested during SDK startup wait until it completes. You don't need to initialize the native SDK manually.
 
-The plugin starts the Google Mobile Ads SDK for you, on both platforms, as soon as consent allows ad requests: consent stored from an earlier session counts as soon as the session's consent request starts. If you disabled the consent check, it starts the SDK right before your first ad request. Ads requested while the SDK is still starting are loaded once it has started. Google asks apps not to start the SDK before consent is gathered, so you don't need to call `MobileAds.SharedInstance.Start(...)` (iOS) or `MobileAds.Initialize(...)` (Android) yourself. If you do, call it only once `IAdConsentService.CanRequestAds()` is true.
+To check startup, import `Plugin.AdMob.Services` and use this inside an async method after the Android or iOS page appears. A timeout ends only the diagnostic wait. The SDK may still be starting.
 
-To find out when the SDK has started, for example to check that your mediation adapters initialized, await `IMobileAdsService.Initialization`. It completes once the SDK has started and its adapters have initialized or timed out, with the status of each adapter:
+```csharp
+if (IPlatformApplication.Current is not { } platform)
+    return;
 
-```
-var mobileAdsService = IPlatformApplication.Current.Services.GetRequiredService<IMobileAdsService>();
-var status = await mobileAdsService.Initialization;
-
-foreach (var adapter in status.AdapterStatuses)
+var ads = platform.Services.GetRequiredService<IMobileAdsService>();
+try
 {
-    Console.WriteLine($"{adapter.Name}: {adapter.State} in {adapter.Latency.TotalMilliseconds} ms. {adapter.Description}");
+    var status = await ads.Initialization.WaitAsync(TimeSpan.FromSeconds(60));
+    foreach (var adapter in status.AdapterStatuses)
+    {
+        Console.WriteLine($"{adapter.Name}: {adapter.State} in {adapter.Latency.TotalMilliseconds} ms. {adapter.Description}");
+    }
+}
+catch (TimeoutException)
+{
+    Console.WriteLine("Initialization pending. Check consent and the platform app ID.");
 }
 ```
 
@@ -29,26 +109,16 @@ The list includes the Google Mobile Ads SDK itself (`com.google.android.librarie
 
 ## Android setup
 
-You need to update your app's manifest (`Platforms/Android/AndroidManifest.xml`) to include:
-- the `APPLICATION_ID` (make sure this is added inside the `<application>` element)
-- the `ACCESS_NETWORK_STATE` and `INTERNET` permissions (if they are not present already)
+In `Platforms/Android/AndroidManifest.xml`, check that the [app ID](#add-the-sample-app-id) appears once inside `<application>`. Use your own app ID for publication. Add any missing permissions directly under `<manifest>`.
 
-```
-<?xml version="1.0" encoding="utf-8"?>
-<manifest ...>
-  <application ...>
-    <meta-data
-    	android:name="com.google.android.gms.ads.APPLICATION_ID"
-    	android:value="ca-app-pub-3940256099942544~3347511713" />
-  </application>
-  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-  <uses-permission android:name="android.permission.INTERNET" />
-</manifest>
+```xml
+<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+<uses-permission android:name="android.permission.INTERNET" />
 ```
 
-The Google Mobile Ads SDK declares the activity it shows full-screen ads in, so your manifest doesn't need one. If your manifest has a `com.google.android.gms.ads.AdActivity` entry from an earlier setup, remove it: the Next-Gen SDK doesn't have that class.
+The Google Mobile Ads SDK declares the activity it shows full-screen ads in, so your manifest doesn't need one. If your manifest has a `com.google.android.gms.ads.AdActivity` entry from an earlier setup, remove it because the Next-Gen SDK doesn't have that class.
 
-Set the minimum supported Android version to **24** in your app's `.csproj` (23 is enough on Plugin.AdMob 10.0.120.2 and earlier) — the Google Mobile Ads Next-Gen SDK depends on `androidx.webkit`, which requires API 24, and lower values cause manifest merger errors (see [Troubleshooting-Android](Troubleshooting-Android.md#androidmanifest-namespace-warnings-on-net-10--api-35)):
+Check that the minimum supported Android version is **24** or higher in your app's `.csproj` (23 is enough on Plugin.AdMob 10.0.120.2 and earlier) — the Google Mobile Ads Next-Gen SDK depends on `androidx.webkit`, which requires API 24, and lower values cause manifest merger errors (see [Troubleshooting-Android](Troubleshooting-Android.md#androidmanifest-namespace-warnings-on-net-10--api-35)). Edit the existing Android setting if present. For .NET 10 use `net10.0-android` in place of `net11.0-android` below.
 
 ```
 <PropertyGroup Condition="'$(TargetFramework)' == 'net11.0-android'">
@@ -56,19 +126,24 @@ Set the minimum supported Android version to **24** in your app's `.csproj` (23 
 </PropertyGroup>
 ```
 
-For more details you can check the official docs: [Get started with the GMA Next-Gen SDK on Android](https://developers.google.com/admob/android/next-gen/quick-start)
+See Google’s [GMA Next-Gen SDK guide](https://developers.google.com/admob/android/next-gen/quick-start) for more details.
 
 For a fully working example, check out the [samples folder](https://github.com/marius-bughiu/Plugin.AdMob/tree/main/samples).
 
 ## iOS setup
 
-1. Modify your `Platforms/iOS/Info.plist` by adding your `GADApplicationIdentifier` and `SKAdNetworkItems` as described here: [Get started with AdMob on iOS](https://developers.google.com/admob/ios/quick-start)
+1. In `Platforms/iOS/Info.plist`, check `GADApplicationIdentifier` and add the current `SKAdNetworkItems` list from [Get started with AdMob on iOS](https://developers.google.com/admob/ios/quick-start).
 
-2. Add `GADIsAdManagerApp` to your `Platforms/iOS/Info.plist`. If your app requests App Tracking Transparency (ATT) permission, including through an AdMob IDFA message, also add `NSUserTrackingUsageDescription` with a clear description of why your app requests tracking:
+2. For device builds and .NET 10, keep the existing compatibility setting in `Platforms/iOS/Info.plist` while device validation is pending. It cannot replace `GADApplicationIdentifier`.
 
-```
+```xml
 <key>GADIsAdManagerApp</key>
 <true/>
+```
+
+Only if your app asks for App Tracking Transparency (ATT) permission, including through an AdMob IDFA message, add `NSUserTrackingUsageDescription` with a clear explanation specific to your app.
+
+```xml
 <key>NSUserTrackingUsageDescription</key>
 <string>This identifier will be used to deliver personalized ads to you.</string>
 ```
@@ -97,7 +172,7 @@ See [Consent](Consent.md#ios-ump-idfa-and-att) for the recommended UMP and ATT m
 </Target>
 ```
 
-4. Set the minimum supported iOS version to **15.0** — the Google Mobile Ads SDK requires it. Without it, starting the SDK can fail with a `NullReferenceException` on physical devices (see issue #56), and the `Jc.UMP.iOS` build targets fail unless `SupportedOSPlatformVersion` is set explicitly. In your app's `.csproj`:
+4. Check that the iOS `SupportedOSPlatformVersion` in your app’s `.csproj` is at least **15.0**. Set it explicitly for the `Jc.UMP.iOS` build targets. For .NET 10 use `net10.0-ios` below.
 
 ```
 <PropertyGroup Condition="'$(TargetFramework)' == 'net11.0-ios'">
@@ -105,7 +180,7 @@ See [Consent](Consent.md#ios-ump-idfa-and-att) for the recommended UMP and ATT m
 </PropertyGroup>
 ```
 
-Also add the matching key to your `Platforms/iOS/Info.plist` — Release builds fail without it:
+For device builds and .NET 10, keep the matching key in `Platforms/iOS/Info.plist` as well.
 
 ```
 <key>MinimumOSVersion</key>
