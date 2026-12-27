@@ -11,13 +11,9 @@ internal partial class RewardedInterstitialAd
 {
     private SdkIRewardedInterstitialAd? _ad;
 
-    public void Load() => _consentGate.WhenAllowed(LoadAd);
-
-    private void LoadAd()
+    public void Load()
     {
-        MobileAdsInitialization.Start();
-
-        AdMobInitializer.RunWhenInitialized(() =>
+        _consentGate.Load(() =>
         {
             var configBuilder = new RequestConfiguration.Builder();
             configBuilder.ApplyGlobalAdConfiguration();

@@ -201,6 +201,8 @@ internal partial class NativeAd(string adUnitId, ConsentGate consentGate, VideoO
 {
     private readonly ConsentGate _consentGate = consentGate;
 
+    internal void CancelPendingLoad() => _consentGate.Cancel();
+
     public string AdUnitId { get; } = adUnitId;
 
     public VideoOptions? VideoOptions { get; } = videoOptions;

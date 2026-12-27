@@ -12,7 +12,7 @@ internal partial class BannerAdHandler : ViewHandler<BannerAd, BannerView>
 {
     private static readonly TimeSpan ResizeDelay = TimeSpan.FromMilliseconds(500);
 
-    private IAdConsentService? _adConsentService;
+    private ConsentGate? _consentGate;
     private EventHandler<BannerViewErrorEventArgs>? _onReceiveAdFailed;
     private Google.MobileAds.AdSize? _requestedAdSize;
     private Google.MobileAds.AdSize? _pendingAdSize;
@@ -42,12 +42,13 @@ internal partial class BannerAdHandler : ViewHandler<BannerAd, BannerView>
     protected override void DisconnectHandler(BannerView platformView)
     {
         _disconnected = true;
+        ++_latestLoad;
+        _requestedAdSize = null;
+        _pendingAdSize = null;
         _resizeTimer?.Invalidate();
 
-        if (_adConsentService is not null)
-        {
-            _adConsentService.OnConsentInfoUpdated -= OnConsentInfoUpdated;
-        }
+        _consentGate?.Cancel();
+        _consentGate = null;
 
         platformView.AdReceived -= VirtualView.RaiseOnAdLoaded;
         platformView.ReceiveAdFailed -= _onReceiveAdFailed;
@@ -62,7 +63,8 @@ internal partial class BannerAdHandler : ViewHandler<BannerAd, BannerView>
 
     protected override BannerView CreatePlatformView()
     {
-        _adConsentService = IPlatformApplication.Current!.Services.GetRequiredService<IAdConsentService>();
+        _disconnected = false;
+        _consentGate = new(IPlatformApplication.Current!.Services.GetRequiredService<IAdConsentService>());
 
         var adView = new BannerView()
         {
@@ -80,31 +82,18 @@ internal partial class BannerAdHandler : ViewHandler<BannerAd, BannerView>
         adView.WillPresentScreen += VirtualView.RaiseOnAdOpened;
         adView.ScreenDismissed += VirtualView.RaiseOnAdClosed;
 
-        if (CanRequestAds() is true)
-        {
-            LoadAd(adView);
-        }
-        else
+        if (!_consentGate.CanRequestAds())
         {
             VirtualView.HeightRequest = 0;
             VirtualView.WidthRequest = 0;
-            _adConsentService.OnConsentInfoUpdated += OnConsentInfoUpdated;
         }
 
+        _consentGate.WhenAllowed(() => LoadAd(adView));
         return adView;
     }
 
     private void LoadAd(BannerView adView)
     {
-        if (CanRequestAds() is false)
-        {
-            VirtualView.HeightRequest = 0;
-            VirtualView.WidthRequest = 0;
-            return;
-        }
-
-        MobileAdsInitialization.Start();
-
         // Reset IsLoaded before loading a new ad
         VirtualView.SetValue(BannerAd.IsLoadedProperty, false);
 
@@ -113,7 +102,7 @@ internal partial class BannerAdHandler : ViewHandler<BannerAd, BannerView>
         _requestedAdSize = adSize;
         var load = ++_latestLoad;
 
-        AdMobInitializer.RunWhenInitialized(() =>
+        _consentGate?.Load(() =>
         {
             if (_disconnected || load != _latestLoad)
             {
@@ -141,7 +130,7 @@ internal partial class BannerAdHandler : ViewHandler<BannerAd, BannerView>
     {
         _pendingAdSize = null;
 
-        if (GetResizedAdSize() is not null)
+        if (!_disconnected && GetResizedAdSize() is not null)
         {
             LoadAd(PlatformView);
         }
@@ -149,7 +138,7 @@ internal partial class BannerAdHandler : ViewHandler<BannerAd, BannerView>
 
     private Google.MobileAds.AdSize? GetResizedAdSize()
     {
-        if (_requestedAdSize is not { } requestedAdSize || VirtualView.AdSize is not (null or AdSize.SmartBanner) || CanRequestAds() is not true)
+        if (_requestedAdSize is not { } requestedAdSize || VirtualView.AdSize is not (null or AdSize.SmartBanner) || _consentGate?.CanRequestAds() is not true)
         {
             return null;
         }
@@ -187,16 +176,6 @@ internal partial class BannerAdHandler : ViewHandler<BannerAd, BannerView>
     private Google.MobileAds.AdSize GetSize(int width, int height)
         => new Google.MobileAds.AdSize { Size = new CoreGraphics.CGSize(width, height) };
 
-    private bool CanRequestAds()
-    {
-        if (AdConfig.DisableConsentCheck)
-        {
-            return true;
-        }
-
-        return _adConsentService?.CanRequestAds() ?? false;
-    }
-
     private string? GetAdUnitId()
     {
         if (AdConfig.UseTestAdUnitIds)
@@ -205,29 +184,5 @@ internal partial class BannerAdHandler : ViewHandler<BannerAd, BannerView>
         }
 
         return VirtualView.AdUnitId ?? AdConfig.DefaultBannerAdUnitId;
-    }
-
-    private void OnConsentInfoUpdated(object? sender, IConsentInformation? e)
-    {
-        if (CanRequestAds() is false)
-        {
-            return;
-        }
-
-        // Check if the handler is still connected before accessing PlatformView
-        // In .NET MAUI 10+, PlatformView throws InvalidOperationException when disconnected
-        try
-        {
-            var adView = PlatformView;
-            if (adView is not null)
-            {
-                _adConsentService!.OnConsentInfoUpdated -= OnConsentInfoUpdated;
-                LoadAd(adView);
-            }
-        }
-        catch (InvalidOperationException)
-        {
-            // Handler has been disconnected, ignore consent update
-        }
     }
 }

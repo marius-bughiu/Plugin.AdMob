@@ -51,17 +51,16 @@ internal class RewardedAdService(IAdConsentService _adConsentService)
     : IRewardedAdService
 {
     private IRewardedAd? _rewardedAd;
-    private readonly ConsentGate _consentGate = new(_adConsentService);
-    private bool _hasPendingAd;
-    private string? _pendingAdUnitId;
-    private Action<RewardItem>? _pendingOnUserEarnedReward;
+    private ConsentGate? _preparedGate;
 
     public bool IsAdLoaded => _rewardedAd?.IsLoaded ?? false;
 
     public event EventHandler? OnAdLoaded;
     public event EventHandler<IAdError>? OnAdFailedToLoad;
 
-    public IRewardedAd CreateAd(string? adUnitId = null)
+    public IRewardedAd CreateAd(string? adUnitId = null) => CreateAd(adUnitId, new(_adConsentService));
+
+    private static IRewardedAd CreateAd(string? adUnitId, ConsentGate gate)
     {
         adUnitId = GetAdUnitId(adUnitId);
 
@@ -70,14 +69,11 @@ internal class RewardedAdService(IAdConsentService _adConsentService)
             throw new ArgumentNullException(nameof(adUnitId), "No ad unit ID was specified, and no default rewarded ad unit ID has been configured.");
         }
 
-        return new RewardedAd(adUnitId, _consentGate);
+        return new RewardedAd(adUnitId, gate);
     }
 
     public void PrepareAd(string? adUnitId = null, Action<RewardItem>? onUserEarnedReward = null)
     {
-        _adConsentService.OnConsentInfoUpdated -= OnConsentInfoUpdated;
-        _hasPendingAd = false;
-
         if (_rewardedAd is not null)
         {
             _rewardedAd.OnAdLoaded -= OnAdLoadedInternal;
@@ -85,25 +81,22 @@ internal class RewardedAdService(IAdConsentService _adConsentService)
             _rewardedAd = null;
         }
 
-        if (CanRequestAds() is false)
+        // Retrying a previous event sender must not cancel the next prepared ad.
+        var gate = new ConsentGate(_adConsentService);
+        Interlocked.Exchange(ref _preparedGate, gate)?.Cancel();
+        gate.WhenAllowed(() =>
         {
-            _hasPendingAd = true;
-            _pendingAdUnitId = adUnitId;
-            _pendingOnUserEarnedReward = onUserEarnedReward;
-            _adConsentService.OnConsentInfoUpdated += OnConsentInfoUpdated;
-            return;
-        }
+            var rewardedAd = CreateAd(adUnitId, gate);
+            rewardedAd.OnAdLoaded += OnAdLoadedInternal;
+            rewardedAd.OnAdFailedToLoad += OnAdFailedToLoadInternal;
 
-        var rewardedAd = CreateAd(adUnitId);
-        rewardedAd.OnAdLoaded += OnAdLoadedInternal;
-        rewardedAd.OnAdFailedToLoad += OnAdFailedToLoadInternal;
-
-        if (onUserEarnedReward != null)
-        {
-            rewardedAd.OnUserEarnedReward += (_, reward) => onUserEarnedReward(reward);
-        }
-        _rewardedAd = rewardedAd;
-        rewardedAd.Load();
+            if (onUserEarnedReward != null)
+            {
+                rewardedAd.OnUserEarnedReward += (_, reward) => onUserEarnedReward(reward);
+            }
+            _rewardedAd = rewardedAd;
+            rewardedAd.Load();
+        });
     }
 
     public void ShowAd()
@@ -123,24 +116,6 @@ internal class RewardedAdService(IAdConsentService _adConsentService)
 #else
         return adUnitId ?? string.Empty;
 #endif
-    }
-
-    private bool CanRequestAds()
-    {
-        if (AdConfig.DisableConsentCheck)
-        {
-            return true;
-        }
-
-        return _adConsentService.CanRequestAds();
-    }
-
-    private void OnConsentInfoUpdated(object? sender, IConsentInformation? e)
-    {
-        if (_hasPendingAd && CanRequestAds())
-        {
-            PrepareAd(_pendingAdUnitId, _pendingOnUserEarnedReward);
-        }
     }
 
     private void OnAdLoadedInternal(object? sender, EventArgs e)

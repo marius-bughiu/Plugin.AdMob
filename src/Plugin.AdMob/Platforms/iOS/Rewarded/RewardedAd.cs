@@ -8,13 +8,9 @@ internal partial class RewardedAd
 {
     private Google.MobileAds.RewardedAd? _ad;
 
-    public void Load() => _consentGate.WhenAllowed(LoadAd);
-
-    private void LoadAd()
+    public void Load()
     {
-        MobileAdsInitialization.Start();
-
-        AdMobInitializer.RunWhenInitialized(() =>
+        _consentGate.Load(() =>
         {
             MobileAds.SharedInstance.RequestConfiguration.ApplyGlobalAdConfiguration();
             var request = Request.GetDefaultRequest();

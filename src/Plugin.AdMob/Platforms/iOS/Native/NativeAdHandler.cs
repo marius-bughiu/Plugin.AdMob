@@ -11,7 +11,7 @@ internal partial class NativeAdHandler : ViewHandler<NativeAdView, Google.Mobile
     // Insets applied by the constraints pinning the ad content inside the platform view.
     private const double ContentInset = 8;
 
-    private IAdConsentService? _adConsentService;
+    private ConsentGate? _consentGate;
     private bool _adContentAttached;
 
     // The ad outlives the handler on disconnect/reconnect, so the subscriptions
@@ -26,9 +26,11 @@ internal partial class NativeAdHandler : ViewHandler<NativeAdView, Google.Mobile
 
     protected override void DisconnectHandler(Google.MobileAds.NativeAdView platformView)
     {
-        if (_adConsentService is not null)
+        _consentGate?.Cancel();
+        _consentGate = null;
+        if (VirtualView._ad is null && _registeredAd is NativeAd ownedAd)
         {
-            _adConsentService.OnConsentInfoUpdated -= OnConsentInfoUpdated;
+            ownedAd.CancelPendingLoad();
         }
 
         UnregisterEventHandlers();
@@ -46,25 +48,8 @@ internal partial class NativeAdHandler : ViewHandler<NativeAdView, Google.Mobile
 
         if (VirtualView._ad is null)
         {
-            _adConsentService = IPlatformApplication.Current!.Services.GetRequiredService<IAdConsentService>();
-            if (CanRequestAds())
-            {
-                LoadAd();
-            }
-            else
-            {
-                _adConsentService.OnConsentInfoUpdated += OnConsentInfoUpdated;
-            }
-
-            bool CanRequestAds()
-            {
-                if (AdConfig.DisableConsentCheck)
-                {
-                    return true;
-                }
-
-                return _adConsentService.CanRequestAds();
-            }
+            _consentGate = new(IPlatformApplication.Current!.Services.GetRequiredService<IAdConsentService>());
+            _consentGate.WhenAllowed(LoadAd);
         }
         else
         {
@@ -227,29 +212,5 @@ internal partial class NativeAdHandler : ViewHandler<NativeAdView, Google.Mobile
         }
 
         return VirtualView.AdUnitId ?? AdConfig.DefaultNativeAdUnitId;
-    }
-
-    private void OnConsentInfoUpdated(object? sender, IConsentInformation? e)
-    {
-        // Consent updates repeatedly (resets, privacy forms); load a single ad once consent allows it.
-        if (!AdConfig.DisableConsentCheck && _adConsentService?.CanRequestAds() is not true)
-        {
-            return;
-        }
-
-        // Check if the handler is still connected before loading ad
-        // In .NET MAUI 10+, PlatformView throws InvalidOperationException when disconnected
-        try
-        {
-            if (PlatformView is not null)
-            {
-                _adConsentService!.OnConsentInfoUpdated -= OnConsentInfoUpdated;
-                LoadAd();
-            }
-        }
-        catch (InvalidOperationException)
-        {
-            // Handler has been disconnected, ignore consent update
-        }
     }
 }
