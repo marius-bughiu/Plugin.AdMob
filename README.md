@@ -5,7 +5,7 @@
 Monetize your .NET MAUI app with Google AdMob ads on Android and iOS — banner, interstitial, rewarded, rewarded interstitial, app open, and native ads (including native video) — with GDPR consent handled for you via Google's User Messaging Platform (UMP). Free and open source, with every feature included.
 
 ```bash
-dotnet add package Plugin.AdMob
+dotnet add package Plugin.AdMob --version "10.*"
 ```
 
 ## Features
@@ -30,7 +30,7 @@ dotnet add package Plugin.AdMob
 **1. Install the package:**
 
 ```bash
-dotnet add package Plugin.AdMob
+dotnet add package Plugin.AdMob --version "10.*"
 ```
 
 **2. Initialize the plugin** in your `MauiProgram.cs`:
