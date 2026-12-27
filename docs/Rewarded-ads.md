@@ -42,6 +42,8 @@ public interface IRewardedAdService
 
 ## Ad instance API (`IRewardedAd`)
 
+For [dismissal and show failure](Interstitial-ads.md#continue-after-a-full-screen-ad), follow the same pattern with `IRewardedAd`. Grant the reward only in `OnUserEarnedReward`, even if the ad closes first.
+
 If you need full control (including per-ad event handling), use `CreateAd(...)` and subscribe to the returned `IRewardedAd` events:
 
 ```
