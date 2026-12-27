@@ -6,12 +6,14 @@ Add the controls namespace at the top of your page:
 xmlns:admob="clr-namespace:Plugin.AdMob;assembly=Plugin.AdMob"
 ```
 
-and then place the ad view in your page, making sure to specify an `AdContent` which satisfies the [AdMob policies for native ads](https://support.google.com/admob/answer/6329638).
+Place the ad view on your page and supply `AdContent` that meets the [AdMob policies for native ads](https://support.google.com/admob/answer/6329638).
+
+On Android and iOS, the plugin sets the binding context of `AdContent` to the loaded `INativeAd`. Set `x:DataType="admob:INativeAd"` on the inner `ContentView` so MAUI compiles the ad bindings against that type. Keep the page or feed item's own `x:DataType` on its surrounding layout.
 
 ```
 <admob:NativeAdView AdUnitId="ca-app-pub-xxxxxxxxxxxxxxxx/xxxxxxxxxx">
     <admob:NativeAdView.AdContent>
-        <ContentView>
+        <ContentView x:DataType="admob:INativeAd">
             <VerticalStackLayout>
                 <Image Source="{Binding ImageUri}" />
                 <Label Text="{Binding Headline}" FontAttributes="Bold" FontSize="18" />
@@ -32,7 +34,7 @@ To display a native ad's media content (a video, or the main image when the ad h
 ```
 <admob:NativeAdView>
     <admob:NativeAdView.AdContent>
-        <ContentView>
+        <ContentView x:DataType="admob:INativeAd">
             <VerticalStackLayout>
                 <admob:MediaView HeightRequest="200" />
                 <Label Text="{Binding Headline}" FontAttributes="Bold" FontSize="18" />

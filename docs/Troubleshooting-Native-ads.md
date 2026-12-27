@@ -15,7 +15,7 @@
 ### Fix / mitigation
 
 - Verify consent flow first. During testing, consider forcing a geography and resetting consent (see [Troubleshooting-Consent](Troubleshooting-Consent.md)). This was the fix in closed issue #66.
-- Ensure your `NativeAdView.AdContent` bindings target `INativeAd` properties (e.g. `Headline`, `Body`, etc.).
+- If `Headline`, `Body` or `ImageUri` is blank, check that the [inner ContentView](Native-ads.md#displaying-a-native-ad) has `x:DataType="admob:INativeAd"`. Inheriting the page or feed item's type can produce `MAUIG2045` with MAUI XAML source generation. If that model has matching property names, the bindings can compile without a warning and leave the ad fields empty.
 - Subscribe to `NativeAdView.OnAdLoaded` / `OnAdFailedToLoad` to determine whether the ad is loading or failing.
 
 ### Related issues
