@@ -27,6 +27,8 @@ dotnet build tests/Plugin.AdMob.DeviceTests/Plugin.AdMob.DeviceTests.csproj -f n
 
 ## Workflows
 
+Run `bash tests/first-install.sh net11.0-android` or `bash tests/first-install.sh net11.0-ios` with that MAUI workload installed. Each command packs the current checkout for one platform, restores a new MAUI app using the workload's Controls version, and checks that NuGet selected that exact package and its build settings. Android also compiles a `UseAdMob()` call and checks that a plain .NET 11 project accepts the package while .NET 10 rejects it with NU1202. No device is needed.
+
 - **`build.yml`** — source-build gate on every PR and every push to `main` or a `support/*`
   branch. Restores + compiles the plugin and sample app across Android / iOS / MacCatalyst /
   Windows. Hard-fails on **NU1605** (package downgrade); surfaces **NU1608** (native-binding
