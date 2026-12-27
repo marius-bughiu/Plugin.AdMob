@@ -7,6 +7,7 @@
 1. [Rewarded interstitial ads](Rewarded-interstitial-ads.md)
 1. [Native ads](Native-ads.md)
 1. [App open ads](App-open-ads.md)
+1. [Android R8 builds](Android-R8.md)
 1. [Upgrading](Upgrading.md)
 1. [Troubleshooting](Troubleshooting.md)
 1. [Samples](Samples.md)
