@@ -75,7 +75,10 @@ jobs:
       - name: Build (${{ matrix.tfm }})
         shell: pwsh
         run: |
-          dotnet build ${{ matrix.project }} -p:TargetFrameworks=${{ matrix.tfm }} -warnaserror:NU1605 --nologo | Tee-Object -FilePath build.log
+          # Keep the source gate (including bump-maui) on the tracked release on all four platforms.
+          [xml]$plugin = Get-Content src/Plugin.AdMob/Plugin.AdMob.csproj
+          $tracked = $plugin.SelectSingleNode('/Project/PropertyGroup/MauiPackageVersion').InnerText
+          dotnet build ${{ matrix.project }} -p:TargetFrameworks=${{ matrix.tfm }} -p:MinimumMauiVersion=$tracked -warnaserror:NU1605 --nologo | Tee-Object -FilePath build.log
           exit $LASTEXITCODE
 
       - name: Surface NU1608 native binding drift

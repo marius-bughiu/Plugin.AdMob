@@ -33,6 +33,9 @@
 			$(MauiPackageVersion)-dev.<timestamp>.
 		-->
 		<MauiPackageVersion>10.0.130</MauiPackageVersion>
+		<!-- The package tracks MAUI releases, but new apps use the workload's Controls version.
+			Raise this floor only when the plugin needs a newer API or dependency. -->
+		<MinimumMauiVersion>10.0.110</MinimumMauiVersion>
 		<MinVerTagPrefix>v</MinVerTagPrefix>
 		<MinVerDefaultPreReleaseIdentifiers>beta</MinVerDefaultPreReleaseIdentifiers>
 		<MinVerSkip Condition="'$(Configuration)' == 'Debug'">true</MinVerSkip>
@@ -42,7 +45,7 @@
 	<ItemGroup>
 		<None Include="..\..\.nuget\icon.png" Pack="true" PackagePath="" />
 		<None Include="..\..\README.md" Pack="true" PackagePath="" />
-		<None Include="buildTransitive\**" Pack="true" PackagePath="buildTransitive" />
+		<None Include="buildTransitive\**" Pack="true" PackagePath="buildTransitive/net10.0" />
 	</ItemGroup>
 	
 	<PropertyGroup Condition="'$(TargetFramework)' == 'net10.0-ios'">
@@ -75,7 +78,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiPackageVersion)" />
+		<PackageReference Include="Microsoft.Maui.Controls" Version="$(MinimumMauiVersion)" />
 	</ItemGroup>
 
 	<ItemGroup Condition="'$(TargetFramework)' == 'net10.0-android'">
