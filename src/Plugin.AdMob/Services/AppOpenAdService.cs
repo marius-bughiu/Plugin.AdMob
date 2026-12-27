@@ -50,7 +50,7 @@ internal class AppOpenAdService(IAdConsentService _adConsentService)
     : IAppOpenAdService
 {
     private IAppOpenAd? _appOpenAd;
-    private readonly ConsentGate _consentGate = new(_adConsentService);
+    private ConsentGate? _preparedGate;
     private bool _isShowingAd;
 
     public bool IsAdLoaded => _appOpenAd?.IsLoaded ?? false;
@@ -81,9 +81,12 @@ internal class AppOpenAdService(IAdConsentService _adConsentService)
             _appOpenAd = null;
         }
 
-        _consentGate.WhenAllowed(() =>
+        // Retrying a previous event sender must not cancel the next prepared ad.
+        var gate = new ConsentGate(_adConsentService);
+        Interlocked.Exchange(ref _preparedGate, gate)?.Cancel();
+        gate.WhenAllowed(() =>
         {
-            var appOpenAd = CreateAd(adUnitId, _consentGate);
+            var appOpenAd = CreateAd(adUnitId, gate);
             appOpenAd.OnAdLoaded += OnAdLoadedInternal;
             appOpenAd.OnAdFailedToLoad += OnAdFailedToLoadInternal;
 

@@ -50,7 +50,7 @@ internal class InterstitialAdService(IAdConsentService _adConsentService)
     : IInterstitialAdService
 {
     private IInterstitialAd? _interstitialAd;
-    private readonly ConsentGate _consentGate = new(_adConsentService);
+    private ConsentGate? _preparedGate;
 
     public bool IsAdLoaded => _interstitialAd?.IsLoaded ?? false;
 
@@ -80,9 +80,12 @@ internal class InterstitialAdService(IAdConsentService _adConsentService)
             _interstitialAd = null;
         }
 
-        _consentGate.WhenAllowed(() =>
+        // Retrying a previous event sender must not cancel the next prepared ad.
+        var gate = new ConsentGate(_adConsentService);
+        Interlocked.Exchange(ref _preparedGate, gate)?.Cancel();
+        gate.WhenAllowed(() =>
         {
-            var interstitialAd = CreateAd(adUnitId, _consentGate);
+            var interstitialAd = CreateAd(adUnitId, gate);
             interstitialAd.OnAdLoaded += OnAdLoadedInternal;
             interstitialAd.OnAdFailedToLoad += OnAdFailedToLoadInternal;
 

@@ -31,7 +31,7 @@ internal sealed class ConsentGate(IAdConsentService adConsentService)
     public void WhenAllowed(Action action)
     {
         Cancel();
-        if (CanRequestAds())
+        if (AdConfig.DisableConsentCheck)
         {
             action();
             return;
@@ -42,17 +42,49 @@ internal sealed class ConsentGate(IAdConsentService adConsentService)
 
     private void WaitForConsent(Action action)
     {
+        // Subscribe first. A grant arriving during the read must not leave the
+        // request waiting for another update, even after deferred initialization.
         _waiting = action;
         adConsentService.OnConsentInfoUpdated += OnConsentInfoUpdated;
+        TryResume();
     }
 
-    private void OnConsentInfoUpdated(object? sender, IConsentInformation? e)
+    private void OnConsentInfoUpdated(object? sender, IConsentInformation? e) => TryResume();
+
+    private void TryResume()
     {
-        if (_waiting is not null && CanRequestAds() && Interlocked.Exchange(ref _waiting, null) is { } action)
+        var action = Volatile.Read(ref _waiting);
+        if (action is null)
         {
-            adConsentService.OnConsentInfoUpdated -= OnConsentInfoUpdated;
+            return;
+        }
+
+        bool allowed;
+        try
+        {
+            allowed = CanRequestAds();
+        }
+        catch
+        {
+            RemoveWaiter(action);
+            throw;
+        }
+
+        if (allowed && RemoveWaiter(action))
+        {
             action();
         }
+    }
+
+    private bool RemoveWaiter(Action action)
+    {
+        if (!ReferenceEquals(Interlocked.CompareExchange(ref _waiting, null, action), action))
+        {
+            return false;
+        }
+
+        adConsentService.OnConsentInfoUpdated -= OnConsentInfoUpdated;
+        return true;
     }
 
 #if ANDROID || IOS
