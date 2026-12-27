@@ -90,6 +90,8 @@ Found a bug or missing a feature? [Open an issue](https://github.com/marius-bugh
 
 If Plugin.AdMob helps your app earn money, consider giving the repo a ⭐ — it helps other .NET MAUI developers discover it.
 
+If your team uses Plugin.AdMob in production, [monthly sponsorship](https://github.com/sponsors/marius-bughiu) helps me test Android and iOS compatibility as .NET MAUI and the ad SDKs change.
+
 ---
 
 _This project has no affiliation with Google, Microsoft, or the MAUI/Xamarin teams. AdMob is a trademark of Google LLC._
