@@ -8,13 +8,9 @@ internal partial class RewardedInterstitialAd
 {
     private Google.MobileAds.RewardedInterstitialAd? _ad;
 
-    public void Load() => _consentGate.WhenAllowed(LoadAd);
-
-    private void LoadAd()
+    public void Load()
     {
-        MobileAdsInitialization.Start();
-
-        AdMobInitializer.RunWhenInitialized(() =>
+        _consentGate.Load(() =>
         {
             MobileAds.SharedInstance.RequestConfiguration.ApplyGlobalAdConfiguration();
             var request = Request.GetDefaultRequest();

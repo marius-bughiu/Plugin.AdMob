@@ -28,8 +28,6 @@ public interface INativeAdService
 
 internal class NativeAdService(IAdConsentService _adConsentService) : INativeAdService
 {
-    private readonly ConsentGate _consentGate = new(_adConsentService);
-
     public INativeAd CreateAd(string? adUnitId = null) => CreateAd(adUnitId, videoOptions: null);
 
     public INativeAd CreateAd(string? adUnitId, VideoOptions? videoOptions)
@@ -41,7 +39,7 @@ internal class NativeAdService(IAdConsentService _adConsentService) : INativeAdS
             throw new ArgumentNullException(nameof(adUnitId), "No ad unit ID was specified, and no default native ad unit ID has been configured.");
         }
 
-        return new NativeAd(adUnitId, _consentGate, videoOptions);
+        return new NativeAd(adUnitId, new(_adConsentService), videoOptions);
     }
 
     private static string? GetAdUnitId(string? adUnitId, VideoOptions? videoOptions)

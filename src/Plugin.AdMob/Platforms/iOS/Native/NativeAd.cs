@@ -51,13 +51,9 @@ internal partial class NativeAd : NativeAdLoaderDelegate
 
     public void SetVideoMuted(bool muted) => _ad?.MediaContent?.VideoController?.SetMute(muted);
 
-    public void Load() => _consentGate.WhenAllowed(LoadAd);
-
-    private void LoadAd()
+    public void Load()
     {
-        MobileAdsInitialization.Start();
-
-        AdMobInitializer.RunWhenInitialized(() =>
+        _consentGate.Load(() =>
         {
             MobileAds.SharedInstance.RequestConfiguration.ApplyGlobalAdConfiguration();
 

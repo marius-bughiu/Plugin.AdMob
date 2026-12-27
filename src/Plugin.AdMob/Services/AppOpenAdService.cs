@@ -51,8 +51,6 @@ internal class AppOpenAdService(IAdConsentService _adConsentService)
 {
     private IAppOpenAd? _appOpenAd;
     private readonly ConsentGate _consentGate = new(_adConsentService);
-    private bool _hasPendingAd;
-    private string? _pendingAdUnitId;
     private bool _isShowingAd;
 
     public bool IsAdLoaded => _appOpenAd?.IsLoaded ?? false;
@@ -60,7 +58,9 @@ internal class AppOpenAdService(IAdConsentService _adConsentService)
     public event EventHandler? OnAdLoaded;
     public event EventHandler<IAdError>? OnAdFailedToLoad;
 
-    public IAppOpenAd CreateAd(string? adUnitId = null)
+    public IAppOpenAd CreateAd(string? adUnitId = null) => CreateAd(adUnitId, new(_adConsentService));
+
+    private static IAppOpenAd CreateAd(string? adUnitId, ConsentGate gate)
     {
         adUnitId = GetAdUnitId(adUnitId);
 
@@ -69,14 +69,11 @@ internal class AppOpenAdService(IAdConsentService _adConsentService)
             throw new ArgumentNullException(nameof(adUnitId), "No ad unit ID was specified, and no default app open ad unit ID has been configured.");
         }
 
-        return new AppOpenAd(adUnitId, _consentGate);
+        return new AppOpenAd(adUnitId, gate);
     }
 
     public void PrepareAd(string? adUnitId = null)
     {
-        _adConsentService.OnConsentInfoUpdated -= OnConsentInfoUpdated;
-        _hasPendingAd = false;
-
         if (_appOpenAd is not null)
         {
             _appOpenAd.OnAdLoaded -= OnAdLoadedInternal;
@@ -84,20 +81,15 @@ internal class AppOpenAdService(IAdConsentService _adConsentService)
             _appOpenAd = null;
         }
 
-        if (CanRequestAds() is false)
+        _consentGate.WhenAllowed(() =>
         {
-            _hasPendingAd = true;
-            _pendingAdUnitId = adUnitId;
-            _adConsentService.OnConsentInfoUpdated += OnConsentInfoUpdated;
-            return;
-        }
+            var appOpenAd = CreateAd(adUnitId, _consentGate);
+            appOpenAd.OnAdLoaded += OnAdLoadedInternal;
+            appOpenAd.OnAdFailedToLoad += OnAdFailedToLoadInternal;
 
-        var appOpenAd = CreateAd(adUnitId);
-        appOpenAd.OnAdLoaded += OnAdLoadedInternal;
-        appOpenAd.OnAdFailedToLoad += OnAdFailedToLoadInternal;
-
-        _appOpenAd = appOpenAd;
-        appOpenAd.Load();
+            _appOpenAd = appOpenAd;
+            appOpenAd.Load();
+        });
     }
 
     public void ShowAd()
@@ -125,24 +117,6 @@ internal class AppOpenAdService(IAdConsentService _adConsentService)
 #else
         return adUnitId ?? string.Empty;
 #endif
-    }
-
-    private bool CanRequestAds()
-    {
-        if (AdConfig.DisableConsentCheck)
-        {
-            return true;
-        }
-
-        return _adConsentService.CanRequestAds();
-    }
-
-    private void OnConsentInfoUpdated(object? sender, IConsentInformation? e)
-    {
-        if (_hasPendingAd && CanRequestAds())
-        {
-            PrepareAd(_pendingAdUnitId);
-        }
     }
 
     private void OnAdLoadedInternal(object? sender, EventArgs e)

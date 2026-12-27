@@ -51,15 +51,15 @@ internal class InterstitialAdService(IAdConsentService _adConsentService)
 {
     private IInterstitialAd? _interstitialAd;
     private readonly ConsentGate _consentGate = new(_adConsentService);
-    private bool _hasPendingAd;
-    private string? _pendingAdUnitId;
 
     public bool IsAdLoaded => _interstitialAd?.IsLoaded ?? false;
 
     public event EventHandler? OnAdLoaded;
     public event EventHandler<IAdError>? OnAdFailedToLoad;
 
-    public IInterstitialAd CreateAd(string? adUnitId = null)
+    public IInterstitialAd CreateAd(string? adUnitId = null) => CreateAd(adUnitId, new(_adConsentService));
+
+    private static IInterstitialAd CreateAd(string? adUnitId, ConsentGate gate)
     {
         adUnitId = GetAdUnitId(adUnitId);
 
@@ -68,14 +68,11 @@ internal class InterstitialAdService(IAdConsentService _adConsentService)
             throw new ArgumentNullException(nameof(adUnitId), "No ad unit ID was specified, and no default interstitial ad unit ID has been configured.");
         }
 
-        return new InterstitialAd(adUnitId, _consentGate);
+        return new InterstitialAd(adUnitId, gate);
     }
 
     public void PrepareAd(string? adUnitId = null)
     {
-        _adConsentService.OnConsentInfoUpdated -= OnConsentInfoUpdated;
-        _hasPendingAd = false;
-
         if (_interstitialAd is not null)
         {
             _interstitialAd.OnAdLoaded -= OnAdLoadedInternal;
@@ -83,20 +80,15 @@ internal class InterstitialAdService(IAdConsentService _adConsentService)
             _interstitialAd = null;
         }
 
-        if (CanRequestAds() is false)
+        _consentGate.WhenAllowed(() =>
         {
-            _hasPendingAd = true;
-            _pendingAdUnitId = adUnitId;
-            _adConsentService.OnConsentInfoUpdated += OnConsentInfoUpdated;
-            return;
-        }
+            var interstitialAd = CreateAd(adUnitId, _consentGate);
+            interstitialAd.OnAdLoaded += OnAdLoadedInternal;
+            interstitialAd.OnAdFailedToLoad += OnAdFailedToLoadInternal;
 
-        var interstitialAd = CreateAd(adUnitId);
-        interstitialAd.OnAdLoaded += OnAdLoadedInternal;
-        interstitialAd.OnAdFailedToLoad += OnAdFailedToLoadInternal;
-
-        _interstitialAd = interstitialAd;
-        interstitialAd.Load();
+            _interstitialAd = interstitialAd;
+            interstitialAd.Load();
+        });
     }
 
     public void ShowAd()
@@ -116,24 +108,6 @@ internal class InterstitialAdService(IAdConsentService _adConsentService)
 #else
         return adUnitId ?? string.Empty;
 #endif
-    }
-
-    private bool CanRequestAds()
-    {
-        if (AdConfig.DisableConsentCheck)
-        {
-            return true;
-        }
-
-        return _adConsentService.CanRequestAds();
-    }
-
-    private void OnConsentInfoUpdated(object? sender, IConsentInformation? e)
-    {
-        if (_hasPendingAd && CanRequestAds())
-        {
-            PrepareAd(_pendingAdUnitId);
-        }
     }
 
     private void OnAdLoadedInternal(object? sender, EventArgs e)
