@@ -87,6 +87,8 @@
 		<PackageReference Include="Xamarin.Google.Android.Libraries.Ads.Mobile.Sdk" Version="1.5.0" />
 		<!-- The SDK pulls androidx.fragment 1.9, which absorbed fragment-ktx; MAUI still brings fragment-ktx 1.8, whose classes then clash (R8: FragmentKt is defined multiple times). -->
 		<PackageReference Include="Xamarin.AndroidX.Fragment.Ktx" Version="1.9.1" />
+		<!-- The SDK dependency graph resolves AppCompatResources 1.8.0. AppCompat 1.7.1.x requires a version below 1.7.2 (NU1608). -->
+		<PackageReference Include="Xamarin.AndroidX.AppCompat" Version="1.8.0" />
 	</ItemGroup>
 
 	<ItemGroup Condition="'$(TargetFramework)' == 'net11.0-ios'">
