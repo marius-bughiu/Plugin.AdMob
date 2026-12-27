@@ -71,21 +71,31 @@ Make sure your app explicitly sets a minimum Android platform version compatible
 
 ## NU1608 warnings: "Detected package version outside of dependency constraint"
 
-### Symptoms
+NuGet reports [NU1608](https://learn.microsoft.com/en-us/nuget/reference/errors-and-warnings/nu1608) when a resolved package falls outside another package's declared version range. If your build treats that warning as an error, restore fails. Check the package pair named in the message before adding any references.
 
-Building an app that references the plugin emits warnings like:
+### AppCompat 1.7.1.x with AppCompatResources 1.8.0
+
+`Xamarin.AndroidX.AppCompat` 1.7.1.x requires `Xamarin.AndroidX.AppCompat.AppCompatResources` below 1.7.2. If your Android app resolves both packages to 1.8.0, skip this workaround.
+
+If your app explicitly pins AppCompat 1.7.1.x, you may see NU1107 instead. Update that reference to 1.8.0. If AppCompat comes from another package and you see the mismatch above, add this Android-only reference to your app's `.csproj`.
+
+```xml
+<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
+	<PackageReference Include="Xamarin.AndroidX.AppCompat" Version="1.8.0" />
+</ItemGroup>
+```
+
+In fresh MAUI apps with matching Plugin.AdMob and Microsoft.Maui.Controls versions (10.0.130 or 11.0.0), this single reference resolved the warning. Run `dotnet restore -p:WarningsAsErrors=NU1608` and check the Android target in `obj/project.assets.json`.
+
+### Ktx packages
+
+The warning identifies the Ktx package and the version range it accepts.
 
 ```
 warning NU1608: Detected package version outside of dependency constraint: Xamarin.AndroidX.Fragment.Ktx 1.8.8.1 requires Xamarin.AndroidX.Fragment (>= 1.8.8.1 && < 1.8.9) but version Xamarin.AndroidX.Fragment 1.8.9.1 was resolved.
 ```
 
-### Root cause
-
-The Google Mobile Ads SDK's dependencies (Google Play Services through `Xamarin.GooglePlayServices.Ads.Lite` on 10.0.120.2 and earlier, the Next-Gen SDK from 10.0.120.3) declare upper bounds on AndroidX packages that don't admit the newer versions .NET MAUI resolves. The pairs are compatible in practice — NU1608 is a warning, not an error — but the noise is legitimate to want gone.
-
-### Fix / mitigation
-
-Reference the `Ktx` packages directly in your app project at versions aligned with the resolved base packages. The sample apps carry this set:
+For a Ktx constraint, align the affected package with its resolved base package. The .NET 11 sample apps use the following versions. Check your own graph before copying these references.
 
 ```
 <ItemGroup Condition="'$(TargetFramework)' == 'net11.0-android'">
@@ -100,13 +110,14 @@ Reference the `Ktx` packages directly in your app project at versions aligned wi
 </ItemGroup>
 ```
 
-From 10.0.120.3 the plugin itself requires `Xamarin.AndroidX.Fragment.Ktx` 1.9.1, so an older version fails restore (NU1107 with 1.8.x, NU1605 with 1.9.0). With this set, one warning remains, and it's harmless: `Xamarin.AndroidX.AppCompat` 1.7.1.1 accepts `Xamarin.AndroidX.AppCompat.AppCompatResources` only below 1.7.2, while the SDK's dependencies bring 1.8.0. On 10.0.120.2 and earlier, use `Xamarin.AndroidX.Fragment.Ktx` 1.8.9.4 instead; that set was verified to produce zero NU1608 warnings with Plugin.AdMob 10.0.80-beta.7 and .NET MAUI 10.0.80.
+From 10.0.120.3 the plugin itself requires `Xamarin.AndroidX.Fragment.Ktx` 1.9.1, so an older version fails restore (NU1107 with 1.8.x, NU1605 with 1.9.0). For Plugin.AdMob 10.0.80-beta.7 and .NET MAUI 10.0.80, the set above was verified with `Xamarin.AndroidX.Fragment.Ktx` 1.8.9.4 instead.
 
 If new NU1608 warnings appear after a MAUI or plugin update, adjust the pinned versions to match the newly resolved base packages (check the warnings themselves or `obj/project.assets.json`).
 
 ### Related issues
 
 - [`#82`](https://github.com/marius-bughiu/Plugin.AdMob/issues/82) (NU1608 dependency constraint warnings)
+- [`#173`](https://github.com/marius-bughiu/Plugin.AdMob/issues/173) (AppCompat and AppCompatResources)
 
 ## Full-screen test ads fail with "no fill" on emulators (banners work)
 
