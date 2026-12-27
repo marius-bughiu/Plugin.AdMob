@@ -1,5 +1,36 @@
 ## Troubleshooting (Ads not showing)
 
+## First banner stays empty
+
+Start with the [test banner](Setup.md#first-test-ad). A blank space alone doesn't tell you whether an ad was requested.
+
+1. **Check the installed app's configuration.** In the merged Android manifest, look for `com.google.android.gms.ads.APPLICATION_ID` under `<application>`. In the built iOS `Info.plist`, look for `GADApplicationIdentifier`. Both need the platform's **app ID** (`~`). A banner **ad unit ID** (`/`) goes on the banner or in [configuration](Configuration.md). `UseTestAdUnitIds` supplies only the latter. A missing app ID can leave Android silent or [stop iOS at launch](Troubleshooting-iOS.md).
+2. **Check that the banner is on the visible page.** Keep it visible while it loads and give it room. See [banner troubleshooting](Troubleshooting-Banner-ads.md).
+3. **Check consent before diagnosing ad delivery.** With the default `UseAdMob()`, the plugin waits for `IAdConsentService.CanRequestAds()`. An unresolved form or failed update can leave this false, so there may be no ad failure event yet. Leave consent handling enabled.
+
+### Trace consent in a test build
+
+In `MauiProgram.cs`, add `using Plugin.AdMob.Services;` and temporarily replace `return builder.Build();` with the following. This observes the automatic flow without requesting consent a second time.
+
+```csharp
+var app = builder.Build();
+#if DEBUG && (ANDROID || IOS)
+var consent = app.Services.GetRequiredService<IAdConsentService>();
+void TraceConsent(string stage) =>
+    Console.WriteLine($"UMP {stage}, can request ads = {consent.CanRequestAds()}");
+
+consent.OnConsentInfoUpdated += (_, _) => TraceConsent("updated");
+consent.OnConsentInfoFailedToUpdate += (_, _) => TraceConsent("update failed");
+consent.OnConsentFormDismissed += (_, _) => TraceConsent("form dismissed");
+consent.OnConsentFormError += (_, _) => TraceConsent("form error");
+#endif
+return app;
+```
+
+A first `false` can be normal. Complete any form and check again. A previous session may allow requests even if the latest update fails. For your own app ID, check that the right messages are published in AdMob. See [Consent](Consent.md) and Google's UMP guides for [Android](https://developers.google.com/admob/android/privacy) and [iOS](https://developers.google.com/admob/ios/privacy).
+
+Once requests are allowed, check [SDK initialization](Setup.md#initialization) and listen for `OnAdLoaded` or `OnAdFailedToLoad`. A successful consent update alone doesn't mean a banner loaded.
+
 ## Only test ads show, or real ads never show in release
 
 ### Symptoms
@@ -34,17 +65,9 @@ The ad request reached Google's servers and Google returned **no ad to serve** �
 
 ### How to verify
 
-There are two ways to see the failure — the plugin's own log, and the `OnAdFailedToLoad` event.
+Handle `OnAdFailedToLoad` and inspect `IAdError.Message`. The published 11.0.0 and 10.0.130 packages omit the plugin's `Debug.WriteLine` ad error messages even when your app is built in Debug. For a banner, import `Plugin.AdMob` in the page's code-behind and add the event to the existing control.
 
-**Option A — the plugin's debug log.** In **Debug** builds, the plugin writes every ad error to the debugger output:
-
-```
-[Plugin.AdMob] Ad error: Request Error: No ad to show. ...
-```
-
-Look for `[Plugin.AdMob] Ad error:` lines in your IDE's debug output. Note two limits: this line is compiled out of **Release** builds, and debugger output is **not** captured on a physical device unless a debugger is attached (so it won't appear in a raw device console) — for those cases use Option B.
-
-**Option B — handle `OnAdFailedToLoad`.** Every ad type raises `OnAdFailedToLoad` (an `EventHandler<IAdError>`); `IAdError.Message` contains Google's full native error text. This works in Release and on-device. For a banner in XAML:
+The current MAUI templates enable nullable reference types. In those projects use `object? sender` in the handler below to match `EventHandler<IAdError>` and avoid CS8622.
 
 ```xml
 <admob:BannerAd OnAdFailedToLoad="Banner_OnAdFailedToLoad" />

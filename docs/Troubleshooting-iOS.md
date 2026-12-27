@@ -9,14 +9,9 @@
 
 ### Fix / mitigation
 
-- **Verify `Info.plist`**: ensure you have added:
-  - `GADApplicationIdentifier`
-  - `SKAdNetworkItems`
-  - `GADIsAdManagerApp`
-  - `NSUserTrackingUsageDescription` (if you request tracking permission)
-- **Don't start the SDK before consent.** The plugin starts it once consent allows ad requests. If your `AppDelegate` still calls `Google.MobileAds.MobileAds.SharedInstance.Start(...)` in `CreateMauiApp()` (older versions of the setup guide asked for it), remove the call.
-
-- If you see `GADInvalidInitializationException` mentioning initialization: ensure `GADIsAdManagerApp` exists and is set to `true` (see closed issue #21).
+- For `GADInvalidInitializationException` with “initialized without an application ID”, check the **built app's** `Info.plist` for `GADApplicationIdentifier`. It must contain the iOS app ID with a `~`. An ad unit ID contains a `/` and belongs on the ad. Try the [sample app ID](Setup.md#add-the-sample-app-id) in a test build and rebuild after changing the plist.
+- The `GADIsAdManagerApp` workaround in #21 concerned an older SDK. It cannot supply a missing AdMob app ID. Use the [iOS checklist](Setup.md#ios-setup) for device builds, including `SKAdNetworkItems` and the tracking description if your app requests tracking.
+- Let the plugin start the SDK after consent allows ad requests. Remove any older manual `MobileAds.SharedInstance.Start(...)` call in `AppDelegate.CreateMauiApp()`.
 
 ### Related issues
 
@@ -36,7 +31,7 @@ The app's minimum iOS version is below what the Google Mobile Ads SDK supports (
 
 ### Fix / mitigation
 
-Set the minimum supported iOS version to 15.0 in your app's `.csproj`:
+Check that the minimum supported iOS version in your app's `.csproj` is at least 15.0. For .NET 10, use `net10.0-ios` below.
 
 ```
 <PropertyGroup Condition="'$(TargetFramework)' == 'net11.0-ios'">
@@ -44,7 +39,7 @@ Set the minimum supported iOS version to 15.0 in your app's `.csproj`:
 </PropertyGroup>
 ```
 
-and add the matching key to `Platforms/iOS/Info.plist` (Release builds fail without it):
+For device builds, keep the matching key in `Platforms/iOS/Info.plist` as well.
 
 ```
 <key>MinimumOSVersion</key>
