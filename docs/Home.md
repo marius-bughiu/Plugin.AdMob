@@ -5,6 +5,7 @@ These docs describe how to integrate and use `Plugin.AdMob` in a .NET MAUI app.
 1. [Setup](Setup.md)
 1. [Configuration](Configuration.md)
 1. [Consent](Consent.md)
+1. [Mediation](Mediation.md)
 
 ## Ad formats
 
