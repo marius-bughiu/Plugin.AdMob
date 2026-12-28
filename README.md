@@ -74,6 +74,7 @@ interstitialAdService.ShowAd();
 1. [Setup](https://github.com/marius-bughiu/Plugin.AdMob/blob/main/docs/Setup.md) — initialization, Android manifest and iOS `Info.plist` configuration
 1. [Configuration](https://github.com/marius-bughiu/Plugin.AdMob/blob/main/docs/Configuration.md) — default ad unit IDs, test ads, test devices
 1. [Consent](https://github.com/marius-bughiu/Plugin.AdMob/blob/main/docs/Consent.md) — GDPR consent with Google UMP, debug geographies
+1. [Mediation](https://github.com/marius-bughiu/Plugin.AdMob/blob/main/docs/Mediation.md) — Meta Audience Network setup, adapter status and test ads
 1. [Banner ads](https://github.com/marius-bughiu/Plugin.AdMob/blob/main/docs/Banner-ads.md) — all banner sizes, custom sizes, events
 1. [Interstitial ads](https://github.com/marius-bughiu/Plugin.AdMob/blob/main/docs/Interstitial-ads.md) — preload and show full-screen ads
 1. [Rewarded ads](https://github.com/marius-bughiu/Plugin.AdMob/blob/main/docs/Rewarded-ads.md) — reward users for watching ads

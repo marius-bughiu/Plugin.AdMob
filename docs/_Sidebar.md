@@ -1,6 +1,7 @@
 1. [Setup](Setup.md)
 1. [Configuration](Configuration.md)
 1. [Consent](Consent.md)
+1. [Mediation](Mediation.md)
 1. [Banner ads](Banner-ads.md)
 1. [Interstitial ads](Interstitial-ads.md)
 1. [Rewarded ads](Rewarded-ads.md)
